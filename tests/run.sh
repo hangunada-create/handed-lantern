@@ -11,6 +11,7 @@ done
 # 화면 점검(3D와 2D): playwright가 있을 때만
 if python3 -c "import playwright,PIL" 2>/dev/null; then
   for m in 3d 2d; do n=$(python3 view.py "" $m 2>&1 | grep -c '!!'); echo "view $m: 실패 $n"; [ "$n" -gt 0 ] && fail=1; done
+  n=$(python3 phone.py 2>&1 | grep -c '!!'); echo "phone: 실패 $n"; [ "$n" -gt 0 ] && fail=1
 else echo "view: playwright가 없어 건너뜀"; fi
 for t in route r2 r3 r4; do node timing.js $t.js 2>&1 >/dev/null | grep SIMTIME; done
 exit $fail

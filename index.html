@@ -382,6 +382,7 @@ const FARBODY=1905;
 
 /* 물: 1장에서는 장 끝 물골에만 한 번 밀물이 든다 */
 let chLevel=350,chT=-1;
+let waitK=1,stillT=0;   // 기다림 줄이기(2026-12-08): 걷지도 뛰지도 않고 1.2초 넘게 있으면(잡기는 눌러도 된다) 물때·물살·차오르는 물이 2.5배로 빨리 간다. 움직이면 제 빠르기로 돌아온다. 파도와 번개는 그대로다
 function tideLevel(){return chLevel;}
 let t2Level=330,t2T=-1;
 function waterAt(x){if(x>ANNEX){for(const z of RWZ)if(x>=z.x&&x<z.x2)return z.lv();return null;}if(x>=BASIN2.x&&x<BASIN2.x2&&t2Level<BASIN2.low)return t2Level;if(x>=CHANNEL.x&&x<CHANNEL.x2&&chLevel<CHANNEL.floor)return chLevel;if(x>=SEA_X&&x<4700)return 298;if((x>=5400&&x<5540)||(x>=6000&&x<6630))return HARBOR_WL;
@@ -534,7 +535,7 @@ function initCh345(){tideT=0;flowT=0;stT=0;gate={x:GATE.x,y:GATE.closed,w:GATE.w
   dawn=0;beam=0;lampPh=0;lampT=0;everG=false;noG=0;whiteT=0;finalEnd=false;epiT=0;kid=null;roomEmpty=false;panHold=0;}
 function ch345Tick(dt){
   const alive=state==='play'&&!p.dead;
-  tideT+=dt;flowT+=dt;stT+=dt;waveT+=dt;
+  tideT+=dt*waitK;flowT+=dt*waitK;stT+=dt;waveT+=dt;
   {const w0=(waveT-dt)%WAVE_T;if(waveT%WAVE_T<w0&&alive&&(p.x>WAVEZ[0]-200&&p.x<WAVEZ[1]+100||p.x>O10-100&&p.x<O11+900))sfx('wave');}
   {const b0=boltT%BOLT_T;boltT+=dt;if(boltT%BOLT_T<b0&&(camX>9300&&camX<11200||camX>O10-300&&camX<O11+900))sfx('bolt');}
   // 수문: 지렛대 끝을 붙잡아 끌어내리고 있거나, 지렛대 끝 위에 몸이 얹혀 있으면(물에 떠 있지 않을 때) 열린다
@@ -742,11 +743,12 @@ const CPNAME=['처음','말뚝 펄','넓은 펄','넓은 펄 건너','갯바위�
 const STARTS=checkpoints.map((c,i)=>({i,ord:c.ord})).sort((a,b)=>a.ord-b.ord).map(e=>{const c=checkpoints[e.i],o=Math.floor(e.ord),ch=o<9?1:o<15?2:o<19?3:o<23?4:5;
   e.label=ch+'장 · '+(c.room?'꿈의 방 「'+RNAME[c.room.id]+'」':c.after?'「'+RNAME[c.after.id]+'」 방을 나와서':CPNAME[o]);return e;});
 let startSel=0;
-function saveCp(){try{localStorage.setItem('hl_ord',String(cpOrd()));}catch(e){}plog('cp');}
+let fpsN=0,fpsT=0;   // 깨어나는 자리 사이의 화면 수와 시간(초당 화면 수를 플레이 기록에 남긴다)
+function saveCp(){try{localStorage.setItem('hl_ord',String(cpOrd()));}catch(e){}plog('cp',fpsT>2?{f:Math.round(fpsN/fpsT),d:DPRCAP,g:G3?3:2}:null);fpsN=0;fpsT=0;}
 /* ---------- 플레이 기록 (2026-12-08, 품질 평가용): 판이 시작될 때, 깨어나는 자리가 바뀔 때, 쓰러질 때, 끝에 닿을 때, 창을 닫을 때를 적는다 ---------- */
 let PLOG_S=0,PLOG_T0=0;
 function plog(e,x){try{if(!PLOG_S)return;const L=JSON.parse(localStorage.getItem('hl_log')||'[]');L.push(Object.assign({s:PLOG_S,e,t:Math.round((performance.now()-PLOG_T0)/100)/10,o:cpOrd(),a:AGE},x||{}));while(L.length>4000)L.shift();localStorage.setItem('hl_log',JSON.stringify(L));}catch(err){}}
-function plogStart(){PLOG_S=Date.now();PLOG_T0=performance.now();plog('start',{from:startSel,touch:isTouch?1:0});}
+function plogStart(){PLOG_S=Date.now();PLOG_T0=performance.now();plog('start',{from:startSel,touch:isTouch?1:0,load:Math.round(PLOG_T0),w:innerWidth,h:innerHeight});}   // load: 주소를 연 뒤 첫 입력까지(ms)가 아니라 그때의 시계. 첫 화면까지는 hl_ready에 따로 남긴다
 addEventListener('pagehide',()=>{if(PLOG_S&&state!=='end')plog('quit');});
 function startAt(k){   // k번째 시작점에 등불을 든 채 깨어난다 (0은 맨 처음: 등불을 받는 장면부터)
   initWorld();startSel=k;if(k<=0)return;const e=STARTS[k],age=e.ord<13?0:e.ord<19?1:2;AGE=age;pendingAge=age;cpi=e.i;
@@ -867,6 +869,7 @@ function movePX(dx,allowStep){
     p.x=dx>0?s.x-p.w:s.x+s.w;
   }
 }
+let cueN=0;   // 잡기 단서는 여섯 번에 한 번(초당 20번)만 다시 본다
 /* ---------- 잡기 단서 (2026-12-08): 지금 잡기를 누르면 붙잡을 것이 있으면 그 자리를 돌려준다. 아이는 그쪽으로 빈 손을 뻗고, 폰의 잡기 단추 테두리가 밝아진다.
    잡을 수 있는 모든 것에 똑같이 쓴다: 말뚝, 버팀 기둥, 그물·사다리·줄, 상자·몸, 지렛대, 매듭 줄, 부표 줄, 도르래 줄, 물바퀴, 장롱, 매인 줄, 줄 끝, 뻘배 ---------- */
 function grabCue(){
@@ -1006,7 +1009,7 @@ function fishTick(dt){
 function worldTick(dt){
   // 물골에 한 번 드는 밀물
   ch2Tick(dt);ch345Tick(dt);roomsTick(dt);
-  if(t2T>=0){t2T+=dt;if(t2T>2&&t2Level>BASIN2.full)t2Level=Math.max(BASIN2.full,t2Level-3*dt);}
+  if(t2T>=0){t2T+=dt*waitK;if(t2T>2&&t2Level>BASIN2.full)t2Level=Math.max(BASIN2.full,t2Level-3*dt*waitK);}
   if(chT>=0){chT+=dt;if(chT>.6&&chLevel>CHANNEL.full)chLevel=Math.max(CHANNEL.full,chLevel-12*dt);}
   objs.sort((a,b)=>(b.y+b.h)-(a.y+a.h));
   for(const o of objs){
@@ -1091,7 +1094,8 @@ function hazards(){
 function tick(dt){
   jumpBuf-=dt;
   if(state==='lamp'){lampTick(dt);return;}if(state==='epi'){epiTick(dt);return;}if(state==='end'&&finalEnd){endCardT+=dt;return;}
-  if(p){p.cue=state==='play'?grabCue():null;if(p.cue&&p.onGround&&!p.moving&&!inp('left')&&!inp('right')&&Math.abs(p.cue.x-(p.x+7))>5&&p.cue.k!=='line')p.face=Math.sign(p.cue.x-(p.x+7));}
+  {const mv=inp('left')||inp('right')||inp('jump');stillT=(state==='play'&&p&&!p.dead&&!mv)?stillT+dt:0;waitK+=((stillT>1.2?2.5:1)-waitK)*Math.min(1,dt*3);}
+  if(p&&(cueN=(cueN+1)%6)===0){p.cue=state==='play'?grabCue():null;if(p.cue&&p.onGround&&!p.moving&&!inp('left')&&!inp('right')&&Math.abs(p.cue.x-(p.x+7))>5&&p.cue.k!=='line')p.face=Math.sign(p.cue.x-(p.x+7));}
   if(bGel.classList){const h=!!(p&&p.cue);if(h!==bGhint){bGhint=h;bGel.classList.toggle('hint',h);}}
   if(state==='title'){worldTick(dt);return;}
   if(state==='play'){
@@ -1951,7 +1955,7 @@ function init3D(){
     lensM.material.emissiveIntensity=2.4*beam;beamM.material.opacity=.13*beam;beamP.rotation.y=time*.8;lensL.intensity=9000*beam;
     rn.setScissorTest(true);rn.setViewport(0,H-OY-WH*S,W,WH*S);rn.setScissor(0,H-OY-WH*S,W,WH*S);rn.render(sc,cam);
   }
-  G3={draw,resize:resize3};resize3();
+  G3={draw,resize:resize3,info:()=>rn.info};resize3();
 }
 
 try{if(!/[?&]2d\b/.test(location.search))init3D();}catch(e){G3=null;}   // 주소 끝에 ?2d 를 붙이면 예전 2D 그림으로 연다(점검용, 3D가 느린 기기용)
@@ -1959,11 +1963,13 @@ try{if(!/[?&]2d\b/.test(location.search))init3D();}catch(e){G3=null;}   // 주�
 let last=performance.now(),acc=0,slowT=0,emaD=.016;
 function frame(now){
   let d=(now-last)/1000;last=now;if(d>.1)d=.1;if(d<0)d=0;time+=d;acc+=d;
+  if(state==='play'){fpsN++;fpsT+=d;}
   emaD+=(d-emaD)*.05;if(emaD>.024&&DPRCAP>1){slowT+=d;if(slowT>1.5){DPRCAP-=.5;slowT=0;emaD=.016;resize();}}else slowT=0;
   while(acc>=1/120){tick(1/120);acc-=1/120;}
   render();requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+try{window.HL_READY=Math.round(performance.now());localStorage.setItem('hl_ready',String(window.HL_READY));}catch(e){}   // 주소를 연 뒤 첫 화면을 그릴 준비가 될 때까지(ms)
 </script>
 </body>
 </html>
