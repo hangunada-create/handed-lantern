@@ -81,6 +81,16 @@ T.wavegap=()=>{
   enter('wavegap');hold(150);R(186);U(()=>crate().y>240,{right:1,grab:1},4);L(153);hold(150);W(1.2);
   R(288);J();U(()=>g.p.onGround&&X()>430,{right:1},3);hold(560);out();done('파도와 물골','쓰러짐 '+g.deaths);
 };
+T.highnet=()=>{
+  const up=(y)=>{U(()=>g.p.climb,{grab:1,jump:1},2);U(()=>g.p.onGround&&g.p.y<y+8||g.p.y<y-22,{grab:1,jump:1},5);U(()=>g.p.onGround&&g.p.y<y+8,{grab:1,right:1},2);};
+  enter('highnet');R(500);g.setJump();U(()=>g.p.climb,{grab:1,jump:1},1);no('상자 없이는 그물에 못 닿는다',!g.p.climb);
+  enter('highnet');R(106);U(()=>crate().x-O>=470,{right:1,grab:1},12);W(.2);J({right:1},.16);U(()=>g.p.onGround,{},1);W(.1);g.setJump();up(162);out();done('높이 걸린 그물');
+};
+T.mast=()=>{
+  const calm=()=>U(()=>E('waveT')>2.2&&E('waveT')<3,{},8);
+  enter('mast');calm();R(188);U(()=>g.p.climb,{grab:1},1);U(()=>g.p.onGround&&g.p.y<130||g.p.y<100,{grab:1,jump:1},5);U(()=>g.p.onGround&&g.p.y<130,{grab:1,right:1},2);
+  R(540);calm();out();done('돛대와 활대','쓰러짐 '+g.deaths);
+};
 for(const k in T)if(!only||only===k)T[k]();
 if(!only){   // 이음 점검: 원래 방의 나가는 문에서 문을 따라가면 이어 붙인 방들을 차례로 지나 본길로 나온다
   for(const h of E("ROOMS.filter(r=>r.exitDoor).map(r=>r.id)")){
