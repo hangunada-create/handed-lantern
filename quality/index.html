@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>건네받은 등불 — 품질 평가판</title>
+<style>
+:root{--bg:#0d141c;--card:#16212c;--line:#26343f;--ink:#e8e2d2;--dim:#9aa6ad;--warm:#f2b25c;--p0:#e0604f;--p1:#e89a4a;--p2:#c9b860;--p3:#7f9aa8;--ok:#7fb58a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 18px 60px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 10px;color:var(--warm)}
+.sub{color:var(--dim);font-size:13px}
+.grid{display:grid;gap:12px}.g5{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.big{font-size:34px;font-weight:700;color:var(--warm)}
+.bar{height:8px;background:#0a1016;border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--warm)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}th{color:var(--dim);font-weight:600}
+.tag{display:inline-block;padding:1px 7px;border-radius:9px;font-size:12px;font-weight:700;color:#111}
+.P0{background:var(--p0)}.P1{background:var(--p1)}.P2{background:var(--p2)}.P3{background:var(--p3)}
+.s{display:inline-block;min-width:26px;text-align:center;border-radius:6px;padding:1px 4px;font-weight:700}
+.s0{background:#5a2a2a}.s1{background:#7a4a2a}.s2{background:#6b6330}.s3{background:#3f6a48}.s4{background:#2f7a6a}.sn{background:#333d45;color:var(--dim)}
+details{margin-top:4px}summary{cursor:pointer;color:var(--dim);font-size:13px}
+.muted{color:var(--dim)}button,select,textarea,input{font:inherit;color:var(--ink);background:#0f1820;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+button{cursor:pointer}button:hover{border-color:var(--warm)}
+textarea{width:100%;min-height:80px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hbar{display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0}.hbar span:first-child{width:150px;flex:none;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hbar b{height:10px;background:var(--warm);border-radius:3px;display:block}
+.note{background:#1d2a20;border:1px solid #2f4a35;border-radius:8px;padding:10px;font-size:13px}
+</style>
+</head>
+<body><main>
+<h1>건네받은 등불 — 품질 평가판</h1>
+<div class="sub" id="ver"></div>
+
+<h2>지금 점수</h2>
+<div class="grid g5" id="areas"></div>
+<p class="sub">점수는 0~4점 항목을 가중치로 평균해 100점으로 바꾼 값입니다. '미확인' 항목은 점수에서 빼고 따로 셉니다. 근거 없이 높은 점수를 주지 않습니다.</p>
+
+<h2>버전별 변화</h2>
+<div class="card"><svg id="chart" width="100%" height="160" viewBox="0 0 600 160" preserveAspectRatio="none"></svg><div class="sub" id="vlist"></div></div>
+
+<h2>개선 과제 TOP 10</h2>
+<div class="card"><table id="issues"><thead><tr><th>#</th><th>우선</th><th>문제</th><th>기준</th><th>상태</th></tr></thead><tbody></tbody></table></div>
+
+<h2>실제 플레이 기록 <span class="sub">(이 기기에서 한 판들 + 불러온 기록)</span></h2>
+<div id="play"></div>
+<div class="card" style="margin-top:12px">
+  <div class="row"><button id="exp">내 기록 복사하기</button><button id="imp">다른 사람 기록 불러오기</button><button id="clrImp">불러온 기록 지우기</button></div>
+  <textarea id="impText" placeholder="다른 사람이 '내 기록 복사하기'로 보낸 글을 여기에 붙여 넣고 '다른 사람 기록 불러오기'를 누르세요." style="margin-top:8px;display:none"></textarea>
+  <p class="sub">게임은 판이 시작될 때, 깨어나는 자리가 바뀔 때, 쓰러질 때, 끝에 닿을 때, 창을 닫을 때를 이 브라우저에만 적어 둡니다. 어디에도 보내지 않습니다. 시험해 준 사람에게 이 쪽을 열고 '내 기록 복사하기'를 눌러 보내 달라고 하면 됩니다.</p>
+</div>
+
+<h2>평가표 <span class="sub">(0~4점, 근거·부족한 점·테스트 방법)</span></h2>
+<div class="row" style="margin-bottom:8px"><button id="edit">점수 고치기 켜기</button><button id="addc">기준 추가</button><button id="dl">고친 평가표 복사하기</button><button id="reset">고친 것 되돌리기</button></div>
+<div id="crit"></div>
+
+<h2>평가에서 뺀 것과 그 까닭</h2>
+<div class="card" id="excl"></div>
+
+<h2>기준을 바꾼 기록</h2>
+<div class="card"><table id="clog"><thead><tr><th>날짜</th><th>바뀜</th><th>전 기준</th><th>까닭</th><th>새로 안 것</th><th>기대</th></tr></thead><tbody></tbody></table></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),esc=t=>String(t==null?'':t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}};
+let D=null,editing=false;
+const CPN=['처음','말뚝 펄','넓은 펄','넓은 펄 건너','갯바위와 굴밭','갈림길','물골 앞','마지막 시험 앞','바위턱','선창','덕장 위','방파제 위','방파제 끝 (고풀이 줄)','잔교','큰 배 위','물때 웅덩이','수문','수문 지나서','방조제','갑판','뱃머리','부서진 선체','흰 천의 길','등대 섬','섬의 턱 위','등롱실'];
+const chOf=o=>o<9?1:o<15?2:o<19?3:o<23?4:5;
+const nameOf=o=>{const f=Math.floor(o);return chOf(o)+'장 · '+(o===f?(CPN[f]||f):(CPN[f]||f)+' 옆 꿈의 방');};
+
+function merged(){const e=LS('hl_quality_edit')||{};const d=JSON.parse(JSON.stringify(D));
+  for(const c of d.criteria)if(e[c.id]){Object.assign(c,e[c.id]);}
+  for(const c of (e._added||[]))d.criteria.push(c);return d;}
+function areaScores(d){return d.areas.map(a=>{const cs=d.criteria.filter(c=>c.area===a.id);let s=0,w=0,un=0;for(const c of cs){if(c.score==null||c.score==='')un++;else{s+=c.score*c.w;w+=c.w;}}return {a,pct:w?s/w/4*100:null,un,n:cs.length};});}
+function total(d){let s=0,w=0;for(const r of areaScores(d))if(r.pct!=null){s+=r.pct*r.a.weight;w+=r.a.weight;}return w?s/w:null;}
+
+function render(){const d=merged(),last=d.versions[d.versions.length-1];
+  $('#ver').textContent=`버전 ${last.v} · ${last.date} · 커밋 ${last.commit}${editing?' · 고치는 중(이 브라우저에만 저장)':''}`;
+  const T=total(d);
+  $('#areas').innerHTML=`<div class="card"><div class="sub">전체</div><div class="big">${T==null?'-':T.toFixed(0)}</div><div class="sub">/ 100</div></div>`+
+   areaScores(d).map(r=>`<div class="card"><div>${r.a.id}. ${esc(r.a.name)} <span class="sub">가중 ${r.a.weight}</span></div><div style="font-size:22px;font-weight:700">${r.pct==null?'-':r.pct.toFixed(0)}</div><div class="bar"><i style="width:${r.pct||0}%"></i></div><div class="sub">${r.n}개 중 미확인 ${r.un}</div></div>`).join('');
+  // 버전 그래프
+  const V=d.versions.map((v,i)=>({v,t:v.total!=null?v.total:(i===d.versions.length-1?T:null)}));
+  const W=600,H=160,n=Math.max(2,V.length);let path='',dots='';
+  V.forEach((x,i)=>{if(x.t==null)return;const X=30+i*(W-60)/(n-1),Y=H-20-(x.t/100)*(H-40);path+=(path?'L':'M')+X+' '+Y;dots+=`<circle cx="${X}" cy="${Y}" r="4" fill="#f2b25c"/><text x="${X}" y="${Y-8}" fill="#e8e2d2" font-size="12" text-anchor="middle">${x.t.toFixed(0)}</text><text x="${X}" y="${H-4}" fill="#9aa6ad" font-size="11" text-anchor="middle">${esc(x.v.v)}</text>`;});
+  $('#chart').innerHTML=`<line x1="20" y1="${H-20}" x2="${W-10}" y2="${H-20}" stroke="#26343f"/><path d="${path}" stroke="#f2b25c" fill="none" stroke-width="2"/>${dots}`;
+  $('#vlist').innerHTML=d.versions.slice().reverse().map(v=>`<div><b>${esc(v.v)}</b> (${esc(v.date)}) ${esc(v.note)}${v.result?' → '+esc(v.result):''}</div>`).join('');
+  // 과제
+  $('#issues tbody').innerHTML=d.issues.map(i=>`<tr><td>${i.id}</td><td><span class="tag ${i.p}">${i.p}</span></td><td>${esc(i.title)}<details><summary>원인·방안</summary>원인: ${esc(i.cause)}<br>방안: ${esc(i.plan)}</details></td><td>${esc(i.crit)}</td><td>${esc(i.status)}</td></tr>`).join('');
+  // 평가표
+  $('#crit').innerHTML=d.areas.map(a=>`<div class="card" style="margin-bottom:10px"><b>${a.id}. ${esc(a.name)}</b> <span class="sub">가중 ${a.weight} — ${esc(a.why)}</span><table><thead><tr><th style="width:44px">항목</th><th>기준</th><th style="width:44px">가중</th><th style="width:70px">점수</th></tr></thead><tbody>`+
+    d.criteria.filter(c=>c.area===a.id).map(c=>`<tr><td>${c.id}</td><td>${esc(c.name)}<details><summary>근거·부족·효과·테스트</summary><div><b>근거</b> ${esc(c.evidence)}</div><div><b>부족한 점</b> ${esc(c.gap)}</div><div><b>고치면</b> ${esc(c.effect)}</div><div><b>확인 방법</b> ${esc(c.test)}</div></details></td><td>${c.w}</td><td>${editing?`<select data-id="${c.id}">${['','0','1','2','3','4'].map(v=>`<option value="${v}" ${String(c.score==null?'':c.score)===v?'selected':''}>${v===''?'미확인':v}</option>`).join('')}</select>`:`<span class="s ${c.score==null?'sn':'s'+c.score}">${c.score==null?'미확인':c.score}</span>`}</td></tr>`).join('')+`</tbody></table></div>`).join('');
+  document.querySelectorAll('#crit select').forEach(sel=>sel.onchange=()=>{const e=LS('hl_quality_edit')||{};const v=sel.value===''?null:+sel.value;const add=(e._added||[]).find(c=>c.id===sel.dataset.id);if(add)add.score=v;else e[sel.dataset.id]=Object.assign(e[sel.dataset.id]||{},{score:v});LS('hl_quality_edit',e);render();});
+  $('#excl').innerHTML=d.excluded.map(x=>`<div><b>${esc(x.item)}</b> — ${esc(x.why)}</div>`).join('');
+  $('#clog tbody').innerHTML=d.criteriaLog.map(c=>`<tr><td>${esc(c.date)}</td><td>${esc(c.change)}</td><td>${esc(c.old)}</td><td>${esc(c.why)}</td><td>${esc(c.found)}</td><td>${esc(c.expect)}</td></tr>`).join('');
+  renderPlay();
+}
+
+function logs(){return (LS('hl_log')||[]).concat(LS('hl_log_imported')||[]);}
+function renderPlay(){const L=logs();if(!L.length){$('#play').innerHTML='<div class="note">아직 기록이 없습니다. 같은 브라우저에서 <a href="../" style="color:#f2b25c">게임</a>을 한 판 하고 오면 여기에 나타납니다. (게임과 이 평가판이 같은 주소에 있어야 기록을 읽을 수 있습니다.)</div>';return;}
+  const S={};for(const e of L){(S[e.s]=S[e.s]||[]).push(e);}
+  const ss=Object.values(S).map(a=>a.sort((x,y)=>x.t-y.t));
+  const ended=ss.filter(a=>a.some(e=>e.e==='end')).length,touch=ss.filter(a=>a[0]&&a[0].touch).length;
+  const fresh=ss.filter(a=>a[0]&&a[0].e==='start'&&a[0].from===0);
+  // 장별 머문 시간: 장이 바뀌는 cp 사이 시간
+  const chT={1:[],2:[],3:[],4:[],5:[]},spot={},cause={},quit={};
+  for(const a of ss){let cur=null,t0=0;for(const e of a){const c=chOf(e.o);if(cur==null){cur=c;t0=e.t;}if(c!==cur){chT[cur].push(e.t-t0);cur=c;t0=e.t;}
+      if(e.e==='die'){spot[e.o]=(spot[e.o]||0)+1;cause[e.c]=(cause[e.c]||0)+1;}
+      if(e.e==='quit')quit[e.o]=(quit[e.o]||0)+1;}}
+  const med=v=>{if(!v.length)return null;const s=v.slice().sort((a,b)=>a-b);return s[s.length>>1];};
+  const fmt=s=>s==null?'-':(s>=60?Math.floor(s/60)+'분 ':'')+Math.round(s%60)+'초';
+  const firstCp=fresh.map(a=>{const c=a.find(e=>e.e==='cp');return c?c.t:null;}).filter(x=>x!=null);
+  const bars=(obj,label)=>{const ent=Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,8);const mx=Math.max(1,...ent.map(e=>e[1]));return ent.length?ent.map(([k,v])=>`<div class="hbar"><span title="${esc(label(k))}">${esc(label(k))}</span><b style="width:${v/mx*200}px"></b>${v}</div>`).join(''):'<div class="sub">없음</div>';};
+  const CN={mud:'펄에 잠김',drown:'물에 잠김',oyster:'굴에 베임',fall:'떨어짐',deep:'깊은 펄',ghost:'헛배에 끌려감',sunk:'가라앉음',cargo:'그물',rope:'줄'};
+  $('#play').innerHTML=`<div class="grid g5">
+   <div class="card"><div class="sub">판 수</div><div class="big">${ss.length}</div><div class="sub">처음부터 ${fresh.length} · 폰 ${touch}</div></div>
+   <div class="card"><div class="sub">엔딩까지 간 판</div><div class="big">${ended}</div></div>
+   <div class="card"><div class="sub">쓰러짐 합계</div><div class="big">${Object.values(cause).reduce((a,b)=>a+b,0)}</div></div>
+   <div class="card"><div class="sub">시작→첫 자리 (중간값)</div><div class="big" style="font-size:24px">${fmt(med(firstCp))}</div><div class="sub">C1 첫 행동</div></div></div>
+   <div class="grid g2" style="margin-top:12px">
+   <div class="card"><b>장별 머문 시간 (중간값)</b>${[1,2,3,4,5].map(c=>`<div class="hbar"><span>${c}장</span><b style="width:${Math.min(200,(med(chT[c])||0)/6)}px"></b>${fmt(med(chT[c]))} <span class="sub">(${chT[c].length}판)</span></div>`).join('')}<div class="sub">D1 분량 판단에 씁니다.</div></div>
+   <div class="card"><b>가장 많이 쓰러진 자리</b>${bars(spot,k=>nameOf(+k))}<div class="sub">A2·B4: 같은 자리에서 여러 번 쓰러지면 단서가 부족하다는 신호입니다.</div></div>
+   <div class="card"><b>쓰러진 까닭</b>${bars(cause,k=>CN[k]||k)}</div>
+   <div class="card"><b>그만둔 자리</b>${bars(quit,k=>nameOf(+k))}<div class="sub">엔딩 전에 창을 닫은 마지막 자리입니다(중도 이탈).</div></div></div>`;
+}
+
+$('#exp').onclick=async()=>{const t=JSON.stringify(LS('hl_log')||[]);try{await navigator.clipboard.writeText(t);alertMsg('복사했습니다. 메신저에 붙여 보내 주세요.');}catch(e){$('#impText').style.display='block';$('#impText').value=t;$('#impText').select();}};
+$('#imp').onclick=()=>{const ta=$('#impText');if(ta.style.display==='none'){ta.style.display='block';return;}try{const a=JSON.parse(ta.value);if(!Array.isArray(a))throw 0;LS('hl_log_imported',(LS('hl_log_imported')||[]).concat(a));ta.value='';ta.style.display='none';render();}catch(e){alertMsg('붙여 넣은 글이 기록 형식이 아닙니다.');}};
+$('#clrImp').onclick=()=>{LS('hl_log_imported',[]);render();};
+$('#edit').onclick=()=>{editing=!editing;$('#edit').textContent=editing?'점수 고치기 끄기':'점수 고치기 켜기';render();};
+$('#addc').onclick=()=>{const area=prompt('영역 (A~E)');if(!area)return;const name=prompt('기준 이름');if(!name)return;const w=+prompt('가중치 (1~3)','1')||1;const e=LS('hl_quality_edit')||{};e._added=e._added||[];const id=area.toUpperCase()+'+'+(e._added.length+1);e._added.push({id,area:area.toUpperCase(),name,w,score:null,evidence:'',gap:'',effect:'',test:''});LS('hl_quality_edit',e);editing=true;render();};
+$('#dl').onclick=async()=>{const t=JSON.stringify(merged(),null,1);try{await navigator.clipboard.writeText(t);alertMsg('고친 평가표를 복사했습니다. Claude에게 붙여 주면 quality.json에 반영합니다.');}catch(e){$('#impText').style.display='block';$('#impText').value=t;}};
+$('#reset').onclick=()=>{LS('hl_quality_edit',{});render();};
+function alertMsg(m){const d=document.createElement('div');d.className='note';d.style.cssText='position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
+fetch('quality.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{D=j;render();}).catch(()=>{document.querySelector('main').insertAdjacentHTML('afterbegin','<div class="note">quality.json을 읽지 못했습니다. 게임 주소의 /quality/ 에서 여세요.</div>');});
+</script>
+</body></html>

@@ -590,7 +590,7 @@ function epiTick(dt){
   {const h=lanternHand();lantern.x=h.x;lantern.y=h.y;}
   const tx=kid.x<-50&&p.x<45?-50:p.x-62;kid.moving=tx-kid.x>1.5;if(kid.moving){kid.x+=Math.min(tx-kid.x,82*dt);kid.t+=dt*.55;}
   camX+=(clamp(p.x+7-VW*.42,-180,WORLD_END-VW)-camX)*Math.min(1,dt*3);
-  if(p.x>=468&&whiteT>=1){state='end';finalEnd=true;endCardT=0;}
+  if(p.x>=468&&whiteT>=1){state='end';finalEnd=true;endCardT=0;plog('end',{d:deaths});}
 }
 /* 그리기 */
 function drawBoots(x,y){for(const dx of [0,9]){haloFill(()=>{ctx.beginPath();ctx.moveTo(x+dx,y-13);ctx.lineTo(x+dx+5.4,y-13);ctx.lineTo(x+dx+5.4,y-4.5);ctx.quadraticCurveTo(x+dx+10.5,y-4,x+dx+10.5,y);ctx.lineTo(x+dx,y);ctx.closePath();},1.6,'#2a2a2a');
@@ -732,7 +732,12 @@ const CPNAME=['처음','말뚝 펄','넓은 펄','넓은 펄 건너','갯바위�
 const STARTS=checkpoints.map((c,i)=>({i,ord:c.ord})).sort((a,b)=>a.ord-b.ord).map(e=>{const c=checkpoints[e.i],o=Math.floor(e.ord),ch=o<9?1:o<15?2:o<19?3:o<23?4:5;
   e.label=ch+'장 · '+(c.room?'꿈의 방 「'+RNAME[c.room.id]+'」':c.after?'「'+RNAME[c.after.id]+'」 방을 나와서':CPNAME[o]);return e;});
 let startSel=0;
-function saveCp(){try{localStorage.setItem('hl_ord',String(cpOrd()));}catch(e){}}
+function saveCp(){try{localStorage.setItem('hl_ord',String(cpOrd()));}catch(e){}plog('cp');}
+/* ---------- 플레이 기록 (2026-12-08, 품질 평가용): 판이 시작될 때, 깨어나는 자리가 바뀔 때, 쓰러질 때, 끝에 닿을 때, 창을 닫을 때를 적는다 ---------- */
+let PLOG_S=0,PLOG_T0=0;
+function plog(e,x){try{if(!PLOG_S)return;const L=JSON.parse(localStorage.getItem('hl_log')||'[]');L.push(Object.assign({s:PLOG_S,e,t:Math.round((performance.now()-PLOG_T0)/100)/10,o:cpOrd(),a:AGE},x||{}));while(L.length>4000)L.shift();localStorage.setItem('hl_log',JSON.stringify(L));}catch(err){}}
+function plogStart(){PLOG_S=Date.now();PLOG_T0=performance.now();plog('start',{from:startSel,touch:isTouch?1:0});}
+addEventListener('pagehide',()=>{if(PLOG_S&&state!=='end')plog('quit');});
 function startAt(k){   // k번째 시작점에 등불을 든 채 깨어난다 (0은 맨 처음: 등불을 받는 장면부터)
   initWorld();startSel=k;if(k<=0)return;const e=STARTS[k],age=e.ord<13?0:e.ord<19?1:2;AGE=age;pendingAge=age;cpi=e.i;
   if(e.ord>=13){knot.done=true;knot.n=7;raft.free=true;}
@@ -748,7 +753,7 @@ let isTouch=false;try{isTouch=matchMedia('(pointer:coarse)').matches;}catch(e){}
 const touchEl=document.getElementById('touch');if(isTouch)touchEl.style.display='block';
 function anyInput(k){
   initAudio();
-  if(state==='title'){if(k==='left'||k==='right'){startAt((startSel+(k==='right'?1:STARTS.length-1))%STARTS.length);return true;}if(startSel>0)saveCp();state='play';fade=1;jumpBuf=0;return true;}
+  if(state==='title'){if(k==='left'||k==='right'){startAt((startSel+(k==='right'?1:STARTS.length-1))%STARTS.length);return true;}plogStart();if(startSel>0)saveCp();state='play';fade=1;jumpBuf=0;return true;}
   if(state==='end'&&endCardT>1.2){try{localStorage.removeItem('hl_ord');}catch(e){}startAt(0);state='play';fade=1;jumpBuf=0;return true;}
   return false;
 }
@@ -1010,6 +1015,7 @@ function twoHands(){return !!((p.climb&&p.climb2)||p.hang||p.wheel||p.ropePull||
 function placeLanternAtCp(){const c=checkpoints[cpi];lantern.x=c.x+(c.lo==null?40:c.lo);lantern.y=c.y-12;lantern.vy=0;lantern.held=false;lantern.inHand=false;lantern.on=null;lantern.slide=false;}
 function lanternHand(){const back=p.pull||(p.anchor!==null&&p.onGround);return{x:p.x+7+(back?-p.face*8:p.face*9)-4,y:p.y+14};}
 function die(cause){
+  plog('die',{c:cause,x:Math.round(p.x)});
   {const mm=mudAt(p.x+7);if(mm&&mm.one)for(const o of objs)if(o.type==='body'&&!o.ghost&&!o.keep&&o.x+14>mm.x&&o.x+14<mm.x+mm.w){souls.push({x:o.x+14,y:o.y,t:0});o.y=9000;sfx('wing');}}   // 짱뚱어 펄에는 몸이 하나만 남는다
   if(p.x+7>CHANNEL.x-6&&p.x+7<CHANNEL.x2+6)for(const o of objs)if(o.type==='body'&&!o.ghost&&!o.keep&&o.y<700&&o.x+14>CHANNEL.x-10&&o.x+14<CHANNEL.x2+10){souls.push({x:o.x+14,y:o.y,t:0});o.y=9000;sfx('wing');}   // 밀물 물골에도 몸이 하나만 남는다
   {const bs=objs.filter(o=>o.type==='body'&&!o.ghost&&!o.keep&&o.y<700);for(const o of bs.slice(0,-1)){souls.push({x:o.x+14,y:o.y,t:0});o.y=9000;sfx('wing');}}   // 몸은 둘까지 남는다. 셋째가 쓰러지면 가장 오래된 몸이 흰 새가 되어 날아간다   // 앞선 몸은 흰 새가 되어 날아간다
