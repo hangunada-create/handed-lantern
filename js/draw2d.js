@@ -1954,7 +1954,7 @@ function render() {
       drawWater({ x: z.x, x2: z.x2, floor: 420 }, lv, !!(z.rush && z.rush()));
       if (z.sink2 === undefined) {
         const rm = roomAt((z.x + z.x2) / 2);
-        z.sink2 = !!(rm && !["plug", "plank", "rise"].includes(rm.id));
+        z.sink2 = !!(rm && !keepsBody(rm));
       }
       if (z.sink2) {
         ctx.fillStyle = "rgba(4,16,22,.5)";

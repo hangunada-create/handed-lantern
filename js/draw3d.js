@@ -625,7 +625,7 @@ function init3D() {
   const rdynM = RDYN.map((d) => box(d.w, d.h, d.noObj ? 64 : d.d || 34, RMAT[d.mat] || M.wood, 0, 0, 0));
   for (const z of RWZ) {
     const rm = roomAt((z.x + z.x2) / 2);
-    z.sink = !!(rm && !["plug", "plank", "rise"].includes(rm.id));
+    z.sink = !!(rm && !keepsBody(rm));
     z.m = add(new T.BoxGeometry(z.x2 - z.x, 1, 208), z.sink ? M.waterDeep : M.water, (z.x + z.x2) / 2, 0, -45, null, true);
     z.m.receiveShadow = true;
     zones.push(z);

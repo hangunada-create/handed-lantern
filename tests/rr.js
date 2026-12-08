@@ -1,4 +1,5 @@
-const g=require('./h4.js');const {run,until,log}=g;const E=g.ev;
+const g=require('./h4.js');g.ev('setChain(false)');   // 이어 붙인 방은 rk.js에서 따로 본다. 여기서는 원래 방만
+const {run,until,log}=g;const E=g.ev;
 const drive=(fn,max=20)=>{for(let i=0;i<max*120;i++){const k=fn();if(k===null)return true;for(const n in g.keys)g.keys[n]=!!k[n];if(k.jump&&g.p.onGround)g.setJump();g.tick(1/120);}return false;};
 const O=n=>E("O"+n);
 const start=(ord,age)=>{g.initWorld();g.state='play';E(`AGE=${age};pendingAge=${age};cpi=checkpoints.findIndex(c=>c.ord===${ord});spawn();lantern.inHand=false;lantern.held=true;spirit.st='walk';spirit.a=1`);run(.2);};

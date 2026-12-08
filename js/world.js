@@ -60,7 +60,7 @@ const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /* ---------- 세계: 1장 「넋건지기」 — 해 질 녘의 갯벌 (설계도: design/chapter1.md) ---------- */
-const WORLD_END = 28000;
+const WORLD_END = 70000;
 const statics = [
   { x: -260, y: -200, w: 80, h: 700 }, // 왼쪽 끝
   // 0~1. 깨어남과 갯길
@@ -208,6 +208,9 @@ function setSkip(v) {
 function roomAt(x) {
   for (const r of ROOMS) if (x >= r.O - 60 && x < r.O + 860) return r;
   return null;
+}
+function keepsBody(rm) {
+  return rm.keep || rm.id === "plug" || rm.id === "plank" || rm.id === "rise"; // 쓰러진 몸이 남는 방(그 밖의 방에서는 가라앉는다)
 }
 function inRoom(o, r) {
   const c = o.x + o.w / 2;
@@ -670,6 +673,65 @@ function rwaveAt(x, f) {
   };
   r.reset = () => {};
 }
+/* ---------- 꿈의 복도 (2026-12-09): 이미 있는 방의 나가는 문 뒤에 새 방을 이어 붙인다. 본길은 건드리지 않는다.
+   addRoom(이름표, 한글 이름, 어느 방 뒤에, 설계) — 설계는 숫자만 적는다(자리는 방의 왼쪽 끝 O에서 잰다):
+     inY/outX/outY 들어서는 높이·나가는 문 자리, keep 쓰러진 몸이 남는 방인가(물·펄에서)
+     plats [[x,y,w,(h),(바위인가)]] 땅과 바위, mud [{x,w,rate,stakes,deep}] 펄(늘 높이 300), water [{x,x2,lv}] 물(lv가 {lo,hi,per}면 물때처럼 오르내린다)
+     climb [{x,y,w,h,kind}] 그물(net)·외줄(rope)·가로줄(hz), crates [{x,y,w,h,wt}] 상자, waves {x,x2,holds} 파도와 버팀 기둥, deco [...] 장식
+   방마다 봇 풀이를 tests/rk.js에 적어 끝까지 가는지 확인한다 ---------- */
+let NEXT_O = 28000;
+function setChain(v) {
+  // 테스트용: 이어 붙인 방들을 떼어, 원래 방의 나가는 문이 본길로 바로 가게 한다
+  for (const h of ROOMS) if (h.exitDoor) [h.exitDoor.bx, h.exitDoor.by] = v ? h.chain : h.orig;
+}
+function addRoom(id, name, afterId, d) {
+  const O = NEXT_O;
+  NEXT_O += 1000;
+  const head = ROOMS.find((r) => r.id === afterId),
+    last = head.tail || head;
+  const exit = DOORS.find((q) => q.any && q.ax === last.outX && q.ay === last.outY);
+  const r = { id, name, O, kit: true, keep: !!d.keep, t: 0, inX: O + (d.inX == null ? 40 : d.inX), inY: d.inY, outX: O + d.outX, outY: d.outY, head };
+  if (last === head) {
+    head.exitDoor = exit;
+    head.orig = [exit.bx, exit.by];
+    head.chain = [r.inX, d.inY];
+  }
+  ROOMS.push(r);
+  head.tail = r;
+  statics.push({ x: O - 100, y: -500, w: 40, h: 1200 }, { x: O + 820, y: -500, w: 40, h: 1200 });
+  DOORS.push({ ax: r.outX, ay: r.outY, bx: exit.bx, by: exit.by, any: true }); // 이 방의 나가는 문은 앞 방이 가던 곳으로
+  exit.bx = r.inX; // 앞 방의 나가는 문은 이제 이 방으로 온다
+  exit.by = r.inY;
+  const cpPrev = checkpoints.find((c) => c.room === last),
+    cpAfter = checkpoints.find((c) => c.after === head);
+  checkpoints.push({ x: r.inX - 10, y: r.inY, ord: (cpPrev.ord + cpAfter.ord) / 2, room: r });
+  for (const q of d.plats || []) statics.push({ x: O + q[0], y: q[1], w: q[2], h: q[3] || 300, rock: !!q[4] });
+  for (const m of d.mud || []) {
+    const st = (m.stakes || []).map((x) => O + x);
+    MUDS.push({ x: O + m.x, w: m.w, rate: m.rate || 14, stakes: st, deep: !!m.deep, sunk: !d.keep });
+    STAKE_LIST.push(...st);
+  }
+  for (const w of d.water || []) {
+    const L = w.lv,
+      lv = typeof L === "number" ? () => L : () => L.lo - (L.lo - L.hi) * (0.5 - 0.5 * Math.cos((r.t / L.per) * 2 * Math.PI));
+    RWZ.push({ x: O + w.x, x2: O + w.x2, lv });
+    if (typeof L !== "number") r.tide = true;
+  }
+  for (const c of d.climb || []) RCLIMB.push({ x: O + c.x, y: c.y, w: c.w, h: c.h, net: c.kind === "net", rope: c.kind === "rope", hz: c.kind === "hz", front: true });
+  if (d.waves) RWAVE.push({ x: O + d.waves.x, x2: O + d.waves.x2, holds: d.waves.holds.map((x) => O + x) });
+  for (const q of d.deco || []) RDECO.push(Object.assign({}, q, { x: O + q.x }));
+  r.init = () => {
+    objs = objs.filter((o) => !((o.type === "crate" || o.type === "sled") && inRoom(o, r)));
+    for (const c of d.crates || []) objs.push({ type: c.sled ? "sled" : "crate", x: O + c.x, y: c.y, w: c.w, h: c.h, vy: 0, vx: 0, sink: 0, wt: c.wt || 1 });
+    r.t = 0;
+    if (d.init) d.init(r);
+  };
+  r.reset = r.init; // 방에서 쓰러지면 상자와 물때는 처음으로 돌아간다(쓰러진 몸은 남는다)
+  r.enter = () => {
+    r.t = 0;
+  };
+  return r;
+}
 function ropeFloor(x) {
   return x < O14 - 10 ? 199 : x < O14 + 12 ? 249 : x >= O14 + 600 ? 269 : 299;
 }
@@ -702,6 +764,10 @@ function initRooms() {
 }
 function roomsTick(dt) {
   const alive = state === "play" && !p.dead;
+  if (alive && p.x > ANNEX) {
+    const rm = roomAt(p.x);
+    if (rm && rm.kit) rm.t += dt * waitK; // 이어 붙인 방의 물때 시계(가만히 기다리면 빨리 간다)
+  }
   // 뻘배: 펄 위에 뜬다. 타고 붙잡은 채 밀면 미끄러지고, 멈춰 서 있으면 가라앉아 박힌다
   for (const o of objs) {
     if (o.type !== "sled") continue;
@@ -1507,6 +1573,10 @@ function ch2Step(dt, L, R, G, dir) {
   p.climbFront = !!(nr && nr.front);
   p.cvx = nr && nr.vx ? nr.vx : 0;
   if (p.climb) {
+    if (p.sink > 0) {
+      p.y -= p.sink; // 펄에 빠진 채 그물을 잡으면 먼저 몸을 펄 위로 끌어 올린다(2026-12-09. 전에는 펄 속에서 그물을 잡으면 엉뚱한 곳으로 튕겨 나가 쓰러졌다)
+      p.sink = 0;
+    }
     p.held = null;
     p.ledge = Math.max(0, (p.ledge || 0) - dt);
     if (nr.hz) p.y += (nr.y + 7 - p.y) * Math.min(1, dt * 14);
@@ -1523,7 +1593,7 @@ function ch2Step(dt, L, R, G, dir) {
     if (inp("jump") && !nr.hz) {
       p.y -= 75 * dt;
       const sol = playerSolids();
-      for (const s of sol) if (overlap(p, s)) p.y = s.y + s.h;
+      for (const s of sol) if (overlap(p, s) && s.y + s.h - p.y < 8) p.y = s.y + s.h; // 머리가 천장에 닿으면 멈춘다(펄에 빠진 채 그물을 잡았을 때 펄 바닥 밑으로 떨어지던 것을 고침, 2026-12-09)
       p.walkT += dt;
       if (!nr.chain) {
         let led = null;

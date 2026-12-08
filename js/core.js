@@ -160,7 +160,7 @@ const STARTS = checkpoints
     const c = checkpoints[e.i],
       o = Math.floor(e.ord),
       ch = o < 9 ? 1 : o < 15 ? 2 : o < 19 ? 3 : o < 23 ? 4 : 5;
-    e.label = ch + "장 · " + (c.room ? "꿈의 방 「" + RNAME[c.room.id] + "」" : c.after ? "「" + RNAME[c.after.id] + "」 방을 나와서" : CPNAME[o]);
+    e.label = ch + "장 · " + (c.room ? "꿈의 방 「" + (c.room.name || RNAME[c.room.id]) + "」" : c.after ? "「" + RNAME[c.after.id] + "」 방을 나와서" : CPNAME[o]);
     return e;
   });
 let startSel = 0;
@@ -1207,7 +1207,7 @@ function die(cause) {
   deaths++;
   {
     const rm = p.x > ANNEX ? roomAt(p.x + 7) : null;
-    if (rm && !["plug", "plank", "rise"].includes(rm.id) && (cause === "drown" || cause === "mud")) cause = "sunk";
+    if (rm && !keepsBody(rm) && (cause === "drown" || cause === "mud")) cause = "sunk";
   } // 죽음이 필요 없는 꿈의 방에서는 몸이 남지 않고 가라앉는다(2026-11-25)
   if (cause === "mud" || cause === "drown" || cause === "oyster" || cause === "cargo") {
     const b = {

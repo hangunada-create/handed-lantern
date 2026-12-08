@@ -13,3 +13,7 @@ go(2,0);until(()=>g.p.x+14>=1318,{right:1});g.setJump();run(.6,{right:1,jump:1})
 run(2.4);until(()=>g.p.x+14>=1318,{right:1});g.setJump();run(.6,{right:1,jump:1});until(()=>E("heirT")>0||g.p.dead||g.p.x>1560,{right:1},5);ok('앞선 몸을 딛는 순간 등불이 밝아짐 '+E("heirT").toFixed(2),E("heirT")>0);
 // 꿈의 방(죽음이 필요 없는 곳): 물에 빠지면 몸이 남지 않고 새가 난다
 go(18.6,1);E("cpi=checkpoints.findIndex(c=>c.room&&c.room.id==='drift');spawn();lantern.held=true");run(.2);until(()=>g.p.dead,{right:1},15);ok('등불 떠내려 보내기 방: 가라앉고 흰 새 '+E("souls.length"),E("souls.length")===1&&!E("objs.some(o=>o.type==='body'&&!o.ghost&&o.x>O13)"));
+
+// 펄에 빠진 채 그물을 잡아도 튕겨 나가 쓰러지지 않는다(2026-12-09 고친 버그)
+{g.initWorld();E("state='play'");const k=E("STARTS.findIndex(e=>checkpoints[e.i].room&&checkpoints[e.i].room.id==='stakenet')");E(`startAt(${k})`);E("state='play'");run(.3);const O=E("ROOMS.find(r=>r.id==='stakenet').O");
+ E(`p.x=${O}+300;p.y=282;p.sink=10;p.onGround=true;p.vy=0`);run(1.5,{right:1,grab:1,jump:1});ok('펄에 빠진 채 그물을 잡으면 끌어 올라간다: y '+(g.p.y|0)+' 죽음 '+g.p.dead,!g.p.dead&&g.p.y<262&&g.p.x>O+290&&g.p.x<O+500);}
