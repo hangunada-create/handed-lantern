@@ -136,7 +136,7 @@ const checkpoints=[{x:30,y:300},{x:940,y:300},{x:1250,y:300},{x:1556,y:300},{x:2
 const DOORS=[{ax:12244,ay:250,bx:12332,by:178}];   // 꿈의 문: 들어가면 다른 문으로 나온다. 상자와 몸도 지나간다
 /* ===== 꿈의 방: 길을 막은 바위 앞의 문으로 들어가면 다른 곳의 문으로 나온다. 방마다 퍼즐 하나 (design/puzzles.md) ===== */
 checkpoints.forEach((c,i)=>c.ord=i);
-const ANNEX=13500,RDYN=[],RDECO=[],RWZ=[],RCLIMB=[],RROPE=[],RWHEEL=[],ROOMS=[],BLOCKS=[],RM={};
+const ANNEX=13500,RDYN=[],RDECO=[],RWZ=[],RCLIMB=[],RROPE=[],RWHEEL=[],ROOMS=[],BLOCKS=[],RM={},FLOWS=[],POURS=[];   // FLOWS: 물살이 흐르는 곳(수면 위 흰 줄이 흐르는 쪽으로 움직인다), POURS: 물이 쏟아지는 주둥이
 let SKIPROOMS=false;
 function setSkip(v){SKIPROOMS=v;for(const w of BLOCKS)w.y=v?9000:w.y0;}
 function roomAt(x){for(const r of ROOMS)if(x>=r.O-60&&x<r.O+860)return r;return null;}
@@ -178,11 +178,15 @@ function plugged(){return objs.some(o=>o.type==='body'&&!o.ghost&&o.x+14>O2+146&
  RM.swap={s:0,L:{x:O5+151,y:294,w:98,h:6,mat:'wood'},R:{x:O5+331,y:250,w:98,h:6,mat:'wood'},w1:O5+76,w2:O5+290};RDYN.push(RM.swap.L,RM.swap.R);
  RWZ.push({x:O5+150,x2:O5+250,lv:()=>RM.swap.s>.04?RM.swap.L.y+3:null},{x:O5+330,x2:O5+430,lv:()=>RM.swap.s<.96?RM.swap.R.y+3:null});
  RWHEEL.push({x:RM.swap.w1,y:232,ang:()=>RM.swap.s*9},{x:RM.swap.w2,y:232,ang:()=>-RM.swap.s*9});
+ // 두 물바퀴는 바위 앞면을 따라 놓인 한 홈통에 물려 있다(2026-12-08). 바퀴를 돌리면 홈통이 한쪽 웅덩이의 물을 다른 쪽으로 옮기고, 받는 쪽 주둥이에서 물이 쏟아진다
+ RDECO.push({x:O5+72,y:260,w:312,h:4,z:62,d:4,mat:'wood',front:true},{x:O5+196,y:260,w:4,h:11,z:62,d:4,mat:'wood',front:true},{x:O5+380,y:260,w:4,h:11,z:62,d:4,mat:'wood',front:true});
+ for(const w of [RM.swap.w1,RM.swap.w2])RDECO.push({x:w-1.5,y:249.2,w:3,h:1.6,z:27,d:70,mat:'steel',front:true},{x:w-1.5,y:250,w:3,h:12,z:62,d:3,mat:'steel',front:true});
+ POURS.push({x:O5+198,y0:270,lv:()=>RM.swap.L.y+3,on:()=>RM.swap.flow>0},{x:O5+382,y0:270,lv:()=>RM.swap.R.y+3,on:()=>RM.swap.flow<0});
  r.init=()=>{RM.swap.s=0;objs=objs.filter(o=>!(o.type==='crate'&&inRoom(o,r)));r.reset();};r.reset=()=>{if(!objs.some(o=>o.type==='crate'&&inRoom(o,r)))objs.push({type:'crate',x:O5+112,y:232,w:18,h:18,vy:0,wt:1});};}
 // 6 차오르는 방조제 (3장의 시험, 장화 앞)
 {const r=mkRoom('rise',O6,18,{blockX:9074,blockY:90,ax:9030,bx:9118,y:250},{inY:300,outX:O6+740,outY:150});
  statics.push({x:O6-60,y:300,w:280,h:250,rock:true},{x:O6+220,y:225,w:220,h:325,rock:true},{x:O6+440,y:150,w:380,h:400,rock:true});
- RM.rise={t:0};RWZ.push({x:O6-60,x2:O6+820,lv:()=>{const l=riseLv();return l<300?l:null;}});
+ RM.rise={t:0};FLOWS.push({x:O6-60,x2:O6+440,lv:()=>{const l=riseLv();return l<300?l:null;},dir:1,on:()=>RM.rise.t%24<12});RWZ.push({x:O6-60,x2:O6+820,lv:()=>{const l=riseLv();return l<300?l:null;}});
  r.init=r.reset=r.enter=()=>{RM.rise.t=0;for(const o of objs)if(o.type==='body'&&!o.ghost&&inRoom(o,r)&&o.y<280&&o.x<O6+440){o.x=Math.min(o.x,O6+190);o.y=284;o.vy=0;}};}   // 물이 빠지면 뜬 몸은 첫 바닥으로 내려와 있다
 function riseLv(){return 232+100*Math.cos(RM.rise.t/24*Math.PI*2);}
 // 7 기우는 배 (4장, 갑판 위 조타실 문)
@@ -233,7 +237,7 @@ function rwaveAt(x,f){if(f>225)for(const z of RWAVE)if(x>z.x&&x<z.x2)return z;re
 // 13 등불 떠내려 보내기 (3장, 장화 앞): 널 위에 등불을 두고 매인 줄을 풀면 물살이 건너편 그물까지 실어 간다. 나는 줄에 매달려 건넌다
 {const r=mkRoom('drift',O13,18,{blockX:9214,blockY:90,ax:9170,bx:9262,y:250,lo:30,f:[.7,.9]},{inY:250,outX:O13+740,outY:250,need:true});
  statics.push({x:O13-60,y:250,w:260,h:300,rock:true},{x:O13+560,y:250,w:260,h:300,rock:true});RWZ.push({x:O13+200,x2:O13+560,lv:()=>268});
- RM.drift={b:{x:O13+204,y:262,w:40,h:6,mat:'wood'},st:'dock',t:0,latch:false,sink:0};RDYN.push(RM.drift.b);
+ FLOWS.push({x:O13+200,x2:O13+560,lv:()=>268,dir:1,on:()=>true});RM.drift={b:{x:O13+204,y:262,w:40,h:6,mat:'wood'},st:'dock',t:0,latch:false,sink:0};RDYN.push(RM.drift.b);
  RCLIMB.push({x:O13+150,y:190,w:444,h:12,hz:true});
  RROPE.push({pts:()=>[O13+150,192,O13+594,192]},{pts:()=>[O13+176,238,RM.drift.b.x+3,RM.drift.b.y+1]});
  RDECO.push({x:O13+170,y:236,w:12,h:5,z:10,d:9,mat:'white'},{x:O13+148,y:188,w:5,h:62,z:-6,d:5,mat:'wood'},{x:O13+592,y:188,w:5,h:62,z:-6,d:5,mat:'wood'},{x:O13+172,y:239,w:8,h:11,z:10,d:8,mat:'wood'},{x:O13+554,y:236,w:4,h:70,z:-22,d:4,mat:'wood'},{x:O13+554,y:236,w:4,h:70,z:22,d:4,mat:'wood'});
@@ -271,7 +275,7 @@ function roomsTick(dt){
   // 얇은 널: 소년의 무게를 못 견디고 부러진다
   {const q=RM.plank;if(!q.broken){if(alive&&onTop(p,q.b)&&WT[AGE]>=2&&p.x+7>O4+240&&p.x+7<O4+300){q.t+=dt;if(q.t>.18){q.broken=true;sfx('land');shake=Math.max(shake,.15);}}else q.t=0;}else if(q.b.y<8000){q.b.y+=260*dt;if(q.b.y>420)q.b.y=9000;}}
   // 물 옮기기: 바퀴 둘이 두 웅덩이의 물을 서로 옮긴다. 물 위의 널이 함께 오르내린다
-  {const q=RM.swap;if(alive&&p.swapW)q.s=clamp(q.s+p.swapW*dt/3,0,1);
+  {const q=RM.swap,s0=q.s;if(alive&&p.swapW)q.s=clamp(q.s+p.swapW*dt/3,0,1);q.flow=Math.sign(q.s-s0);
    for(const [d,ny] of [[q.L,294-44*q.s],[q.R,294-44*(1-q.s)]]){const dy=ny-d.y;if(dy){for(const o of objs)if(!o.ghost&&onTop(o,d))o.y+=dy;if(!lantern.held&&onTop(lantern,d))lantern.y+=dy;if(alive&&p.onGround&&onTop(p,d))p.y+=dy;d.y=ny;}}}
   // 차오르는 방조제: 물이 들 때는 뜬 몸이 안쪽으로, 빠질 때는 바깥으로 밀린다
   {const q=RM.rise;if(alive&&p.x>O6-80&&p.x<O6+840||q.t>0)q.t+=dt;const lv=riseLv(),rising=Math.sin(q.t/24*Math.PI*2)>0;
@@ -499,6 +503,7 @@ function drawCh2(lo,hi){
   if(hi>6680&&lo<6900){ctx.strokeStyle=CH_EDGE;ctx.lineWidth=5.4;seg(6838,150,6838,84);seg(6838,86,6742,86);ctx.strokeStyle=CH_INK;ctx.lineWidth=3.2;seg(6838,150,6838,85);seg(6838,86,6742,86);ctx.lineWidth=1.2;seg(6838,116,6812,86);
     for(const c of [crA,crB]){const mx=c.x+c.w/2;ctx.strokeStyle=K;ctx.lineWidth=.9;seg(mx,87,mx,c.y-34);seg(mx,c.y-34,c.x+1,c.y);seg(mx,c.y-34,c.x+c.w-1,c.y);
       ctx.lineWidth=.5;for(let i=1;i<4;i++){const t=i/4;seg(mx+(c.x+1-mx)*t,c.y-34+34*t,mx+(c.x+c.w-1-mx)*t,c.y-34+34*t);}
+      if(c===crB){ctx.fillStyle='#b9a888';ctx.strokeStyle=K;ctx.lineWidth=1.2;ctx.beginPath();ctx.ellipse(mx,c.y-7,9,7,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.lineWidth=.5;seg(mx-7,c.y-9,mx+7,c.y-9);seg(mx-8,c.y-5,mx+8,c.y-5);}   // 그물에 싸인 짐(2D)
       haloFill(()=>{ctx.beginPath();ctx.rect(c.x,c.y,c.w,4);},1.2);
       ctx.beginPath();ctx.arc(mx,86,2.6,0,Math.PI*2);ctx.fillStyle=CH_INK;ctx.fill();}}
 }
@@ -512,6 +517,7 @@ const SEA4={x:9400,x2:11900,wl:268};
 let tideT=0,flowT=0,gate,stT=0;
 function tideLv(){return 303+41*Math.cos(tideT/TIDE_T*Math.PI*2);}
 function flowOn(){return (flowT%11)<8;}
+FLOWS.push({x:SARI.x,x2:SARI.x2,lv:()=>SARI.wl,dir:-1,on:flowOn});
 /* ===== 4장 「길닦음」: 폭풍의 바다 (design/chapter4.md) ===== */
 const WAVEZ=[9580,10500],HOLDS=[9700,9840,9990,10295],WAVE_T=6.5,BOLT_T=6;
 const GHOST=[10680,10850,11020],GHOST_R=70;
@@ -1576,7 +1582,8 @@ function render(){
      if(mode){const d=Math.sign(st-(p.x+7))||p.face,gx=st-d*1.4;
        if(mode==='grip'){const gy=MUD_TOP-19;drawGripArm(sh[0],sh[1],gx,gy,false);if(!lantern.held)drawGripArm(sh[0]+p.face*1.2,sh[1]+.6,gx,gy+3.2,false);}
        else if(mode==='hold')drawGripArm(sh[0],sh[1],gx,p.y+9,false);
-       else{const near=Math.abs(st-(p.x+7))<=16;drawGripArm(sh[0],sh[1],gx+Math.sin(time*9)*(near?0:.8),p.y+3+Math.sin(time*7)*.6,!near);}}}
+       else{const near=Math.abs(st-(p.x+7))<=16;drawGripArm(sh[0],sh[1],gx+Math.sin(time*9)*(near?0:.8),p.y+3+Math.sin(time*7)*.6,!near);}}
+     else if(p.cue&&(p.cue.x-(p.x+7))*p.face>-5){const dx=p.cue.x-sh[0],dy=p.cue.y-sh[1],l=Math.hypot(dx,dy)||1,k=Math.min(1,10/l);drawGripArm(sh[0],sh[1],sh[0]+dx*k,sh[1]+dy*k+Math.sin(time*5)*.5,true);}}   // 잡을 수 있는 것 쪽으로 손을 뻗는다(2D)
     if(lantern.held){const h=lanternHand();drawLantern(h.x,h.y+Math.sin(time*6)*.4);}
     if(inMud)ctx.restore();
   }else if(lantern.held){const h=lanternHand();drawLantern(h.x,h.y);}
@@ -1590,7 +1597,10 @@ function render(){
     if(t<POOL.floor-1)drawWater(POOL,t,false);if(t<LOWD.floor-1)drawWater(LOWD,t,false);
     drawWater({x:SARI.x,x2:SARI.x2,floor:420},SARI.wl,flowOn());}
   if(hi>SEA4.x&&lo<SEA4.x2){const a=Math.max(SEA4.x,Math.floor(lo/110)*110-110),b=Math.min(SEA4.x2,hi+20);if(a<11100)drawWater({x:a,x2:Math.min(b,11100),floor:420},SEA4.wl,true);if(b>11100)drawWater({x:Math.max(a,11100),x2:b,floor:420},SEA4.wl,false);}
-  for(const z of RWZ){if(z.x2<lo||z.x>hi)continue;const lv=z.lv();if(lv!==null)drawWater({x:z.x,x2:z.x2,floor:420},lv,false);}
+  for(const z of RWZ){if(z.x2<lo||z.x>hi)continue;const lv=z.lv();if(lv!==null){drawWater({x:z.x,x2:z.x2,floor:420},lv,!!(z.rush&&z.rush()));
+      if(z.sink2===undefined){const rm=roomAt((z.x+z.x2)/2);z.sink2=!!(rm&&!['plug','plank','rise'].includes(rm.id));}
+      if(z.sink2){ctx.fillStyle='rgba(4,16,22,.5)';ctx.fillRect(z.x,lv+1,z.x2-z.x,420-lv);}}}   // 삼키는 물은 짙게(2D)
+  for(const f of FLOWS){if(f.x2<lo||f.x>hi||f.x<ANNEX)continue;const lv=f.lv();if(lv===null||!f.on())continue;ctx.strokeStyle=LT;ctx.lineWidth=.8;const W=f.x2-f.x;for(let j=0;j<W/40;j++){const u=(time*70+j*40+(j*37%23))%W,x=f.dir>0?f.x+u:f.x2-u;seg(x,lv+3+(j%3)*5,x+9*f.dir,lv+3+(j%3)*5);}}   // 물살(2D)
   drawStorm(lo,hi,cx);
   ctx.strokeStyle=LT;ctx.lineWidth=.8;for(const b of bubbles){ctx.beginPath();ctx.arc(b.x,b.y,1.2,0,Math.PI*2);ctx.stroke();}
 
@@ -1754,6 +1764,8 @@ function init3D(){
   // 꿈의 방들의 장치
   const RMAT={wood:M.wood,hull:M.hull,steel:M.steel,white:M.white,rock:M.rock};
   for(const d of RDECO)gbox(d.x,d.y,d.w,d.h,d.z||0,d.d||40,RMAT[d.mat]||M.wood);
+  const flowM=FLOWS.map(f=>{const a=[],n=Math.max(4,Math.round((f.x2-f.x)/40));for(let i=0;i<n;i++)a.push(add(new T.BoxGeometry(13,.6,1.5),M.white,0,0,0,null,true));return a;});   // 물살: 수면 위를 흐르는 쪽으로 움직이는 흰 줄
+  const pourM=POURS.map(q=>add(new T.BoxGeometry(2.8,1,2.8),new T.MeshBasicMaterial({color:0x8fd0d2,transparent:true,opacity:.8}),q.x,0,q.z||62,null,true));   // 쏟아지는 물줄기
   const rdynM=RDYN.map(d=>box(d.w,d.h,d.noObj?64:(d.d||34),RMAT[d.mat]||M.wood,0,0,0));
   for(const z of RWZ){const rm=roomAt((z.x+z.x2)/2);z.sink=!!(rm&&!['plug','plank','rise'].includes(rm.id));z.m=add(new T.BoxGeometry(z.x2-z.x,1,208),z.sink?M.waterDeep:M.water,(z.x+z.x2)/2,0,-45,null,true);z.m.receiveShadow=true;zones.push(z);}
   const plugV=new T.Group();{const wm=new T.MeshBasicMaterial({color:0x8fd0d2,transparent:true,opacity:.78});const pour=add(new T.BoxGeometry(30,130,2.4),wm,O2+166,0,60.4,plugV,true);const st=[];for(let i=0;i<6;i++)st.push(add(new T.BoxGeometry(1.6,14,.6),M.white,O2+154+i*4.6,0,62,plugV,true));const fl=[];for(let i=0;i<5;i++)fl.push(add(new T.BoxGeometry(1.2,.5,12),M.white,O2+155+i*5.5,0,0,plugV,true));plugV.userData={pour,st,fl,k:1};sc.add(plugV);}
@@ -1911,6 +1923,8 @@ function init3D(){
     pulley.rotation.z=(297-RM.hoist.b.y)/7.5;
     RROPE.forEach((q,i)=>{const a=q.pts();setSeg(rropeM[i],a[0],a[1],a[2],a[3],-6);});
     RWHEEL.forEach((w,i)=>rwhM[i].rotation.z=w.ang());
+    FLOWS.forEach((f,i)=>{const lv=f.lv(),on=lv!==null&&f.on(),W=f.x2-f.x,a=flowM[i];a.forEach((m,j)=>{m.visible=on;if(on){const u=(time*(f.sp||70)+j*W/a.length+(j*37%23))%W;m.position.set(f.dir>0?f.x+u:f.x2-u,-lv+.7,-38+((j*53)%92));}});});
+    POURS.forEach((q,i)=>{const lv=q.lv(),on=lv!==null&&q.on(),m=pourM[i];m.visible=on;if(on){const h=Math.max(1,lv-q.y0);m.scale.y=h;m.position.y=-(q.y0+h/2);m.scale.x=m.scale.z=.8+.3*Math.sin(time*31+i);}});
     {const on=ghostLit();for(const [m,pl,l] of stormLamps){m.material=on?M.teal:M.tealOff;pl.intensity=on&&Math.abs(tx-l.x)<900?2600:0;}}
     hideLamp.position.x=RM.hide.lx;hideL.position.set(RM.hide.lx,-190,10);hideL.intensity=Math.abs(tx-RM.hide.lx)<900?2600:0;
     father.visible=state!=='epi'&&!finalEnd;fBoots.visible=father.visible&&dawn>.3;boots3.visible=AGE<2;
@@ -1940,7 +1954,7 @@ function init3D(){
   G3={draw,resize:resize3};resize3();
 }
 
-try{init3D();}catch(e){G3=null;}
+try{if(!/[?&]2d\b/.test(location.search))init3D();}catch(e){G3=null;}   // 주소 끝에 ?2d 를 붙이면 예전 2D 그림으로 연다(점검용, 3D가 느린 기기용)
 /* ---------- 루프 ---------- */
 let last=performance.now(),acc=0,slowT=0,emaD=.016;
 function frame(now){
