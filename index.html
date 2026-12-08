@@ -233,8 +233,8 @@ function rwaveAt(x,f){if(f>225)for(const z of RWAVE)if(x>z.x&&x<z.x2)return z;re
  statics.push({x:O13-60,y:250,w:260,h:300,rock:true},{x:O13+560,y:250,w:260,h:300,rock:true});RWZ.push({x:O13+200,x2:O13+560,lv:()=>268});
  RM.drift={b:{x:O13+204,y:262,w:40,h:6,mat:'wood'},st:'dock',t:0,latch:false,sink:0};RDYN.push(RM.drift.b);
  RCLIMB.push({x:O13+150,y:190,w:444,h:12,hz:true});
- RROPE.push({pts:()=>[O13+150,192,O13+594,192]},{pts:()=>[O13+176,236,RM.drift.b.x+3,RM.drift.b.y+1]});
- RDECO.push({x:O13+148,y:188,w:5,h:62,z:-6,d:5,mat:'wood'},{x:O13+592,y:188,w:5,h:62,z:-6,d:5,mat:'wood'},{x:O13+174,y:230,w:4,h:20,z:-6,d:4,mat:'wood'},{x:O13+554,y:236,w:4,h:70,z:-22,d:4,mat:'wood'},{x:O13+554,y:236,w:4,h:70,z:22,d:4,mat:'wood'});
+ RROPE.push({pts:()=>[O13+150,192,O13+594,192]},{pts:()=>[O13+176,238,RM.drift.b.x+3,RM.drift.b.y+1]});
+ RDECO.push({x:O13+170,y:236,w:12,h:5,z:10,d:9,mat:'white'},{x:O13+148,y:188,w:5,h:62,z:-6,d:5,mat:'wood'},{x:O13+592,y:188,w:5,h:62,z:-6,d:5,mat:'wood'},{x:O13+172,y:239,w:8,h:11,z:10,d:8,mat:'wood'},{x:O13+554,y:236,w:4,h:70,z:-22,d:4,mat:'wood'},{x:O13+554,y:236,w:4,h:70,z:22,d:4,mat:'wood'});
  r.init=()=>{const q=RM.drift;q.b.x=O13+204;q.b.y=262;q.st='dock';q.t=0;q.sink=0;q.latch=false;};r.reset=()=>{if(lantern.held||!onTop(lantern,RM.drift.b))r.init();};}
 // 14 줄 걸기 (2장, 선창): 늘어진 줄 끝을 잡고 말뚝을 지나가면 걸린다. 먼 말뚝에 걸어야 팽팽해져 매달려 건널 수 있다
 {const r=mkRoom('rope',O14,9,{blockX:4890,blockY:150,ax:4840,bx:4946,y:300},{inY:300,outX:O14+740,outY:270});
@@ -446,7 +446,7 @@ function ch2Step(dt,L,R,G,dir){
   if(!knot.done&&G&&p.onGround&&Math.abs(p.y+p.h-140)<2){
     if(p.x+14>=KEDGE-2&&R){p.hang=true;knot.t=0;p.held=null;return true;}
     if(p.x+7>KEDGE-44&&L&&!R&&knot.n<3){knot.t+=dt;if(knot.t>.6){knot.n++;knot.t=0;sfx('knot');}p.ropePull=true;p.face=1;p.walkT+=dt*.5;return false;}}
-  const nr=G?netRects().find(q=>overlap(p,q)):null;if(!nr&&p.climb&&p.cvx){p.vx=p.cvx;}p.climb=!!nr;p.climb2=!!(nr&&(nr.hz||nr.chain||nr.rope));p.climbC=nr&&nr.chain?nr:null;p.climbS=!!(nr&&nr.slide);p.climbHz=!!(nr&&nr.hz);p.climbFront=!!(nr&&nr.front);p.cvx=nr&&nr.vx?nr.vx:0;
+  const nr=G?netRects().find(q=>overlap(p,q)):null;if(!nr&&p.climb&&p.cvx){p.vx=p.cvx;}p.climb=!!nr;p.climb2=!!(nr&&(nr.hz||nr.chain||nr.rope));p.climbC=nr&&nr.chain?nr:null;p.climbS=!!(nr&&nr.slide);p.climbHz=!!(nr&&nr.hz);p.climbY=nr?nr.y:0;p.climbFront=!!(nr&&nr.front);p.cvx=nr&&nr.vx?nr.vx:0;
   if(p.climb){p.held=null;p.ledge=Math.max(0,(p.ledge||0)-dt);if(nr.hz)p.y+=(nr.y+7-p.y)*Math.min(1,dt*14);if((nr.chain||nr.rope||nr.w<14)&&!p.ledge)movePX((nr.dx||0)+(dir?0:((nr.x+nr.w/2)-(p.x+7))*.2),false);if(dir){p.face=dir;movePX(dir*SPD*.5*dt,false);}p.vy=0;p.vx=0;p.onGround=false;p.coyote=0;jumpBuf=0;
     if(inp('jump')&&!nr.hz){p.y-=75*dt;const sol=playerSolids();for(const s of sol)if(overlap(p,s))p.y=s.y+s.h;p.walkT+=dt;
       if(!nr.chain){let led=null;for(const s of sol)if(s.y>=nr.y&&s.y<nr.y+nr.h&&s.y>=p.y+p.h-1.5&&s.y<p.y+p.h+8&&((s.x>=p.x+p.w-2&&s.x<=p.x+p.w+8)||(s.x+s.w<=p.x+2&&s.x+s.w>=p.x-8)))led=s;
@@ -1821,6 +1821,7 @@ function init3D(){
         if(lantern.held){hero.armF.rotation.z=-.55;hero.armF.scale.y=1;}else{hero.armF.rotation.z=reach;hero.armF.scale.y=pull?1.45:1.3;}   // 등불 든 손은 뒤로 빼고, 빈 손으로 붙잡는다
         hero.g.rotation.z=push?-.34:pull?.3:(low?-.12:-.05);if(push){hero.legL.rotation.z=-.6+a*.35;hero.legR.rotation.z=.3+a*.35;}else if(pull){hero.legL.rotation.z=.55+a*.3;hero.legR.rotation.z=-.25+a*.3;}
         if(low)hero.g.position.y-=1.5;}
+      if(alive&&p.onGround&&!p.held&&!p.climb&&RM.drift&&RM.drift.st==='dock'&&Math.abs(p.x+7-(O13+176))<18&&Math.abs(p.y+28-250)<2){const sh=p.y+28-21*AGESC[AGE],an=Math.atan2(Math.max(4,Math.abs(O13+176-(p.x+7))+4),238-sh);hero.armB.rotation.z=an;hero.armB.scale.y=1.15;if(p.moor){const w=Math.sin(time*16)*.12;hero.armB.rotation.z=an+w;hero.armF.rotation.z=an-w;hero.armF.scale.y=1.15;hero.g.rotation.z=-.12;}}   // 매인 줄 말뚝 곁에서는 매듭으로 손을 뻗고, 잡기를 누르고 있으면 두 손으로 매듭을 푼다
       if(alive&&p.wheel){const L=leverEnds(),sh=p.y+28-21*AGESC[AGE],an=Math.atan2(Math.max(3,Math.abs(L.hx-(p.x+7))+3),L.hy-sh);hero.armF.rotation.z=hero.armB.rotation.z=an;hero.armF.scale.y=hero.armB.scale.y=Math.min(1.6,Math.max(.9,Math.hypot(L.hx-(p.x+7),L.hy-sh)/13));hero.g.rotation.z=L.hy>270?-.15:0;hero.legL.rotation.z=.3;hero.legR.rotation.z=-.2;}   // 지렛대 끝을 두 손으로 쥐고 끌어내린다
       if(alive&&p.ropePull){   // 줄을 당긴다: 앞으로 뻗어 쥐고 몸 쪽으로 끌어오기를 두 손이 번갈아 한다. 끌어올 때 몸을 뒤로 젖힌다
         const ry=p.y+28<=165?p.y+12:(p.x>O12-100&&p.x<O12+800?(p.x+7<O12+400?236+10*(p.x+7-O12-148)/252:246-10*(p.x+7-O12-400)/252):232),sh=p.y+28-21*AGESC[AGE];
@@ -1837,7 +1838,8 @@ function init3D(){
        else if(p.sink>0){for(const x of STAKE_LIST)if(Math.abs(c-x)<=26&&(st===null||Math.abs(c-x)<Math.abs(c-st)))st=x;if(st!==null)mode=1;}
        if(mode){const d=(Math.sign(st-c)||p.face)*p.face,near=Math.abs(st-c)<=16;hero.armB.rotation.z=d*(mode===2?1.45:1.8+(near?0:Math.sin(time*9)*.3));}}
       if(p.climb&&p.climb2&&!p.climbHz){const a=Math.sin(p.walkT*8);hero.armF.rotation.z=2.5+a*.35;hero.armB.rotation.z=2.5-a*.35;hero.armF.scale.y=hero.armB.scale.y=1.2;hero.legL.rotation.z=.5+a*.4;hero.legR.rotation.z=.5-a*.4;}   // 외줄·닻줄은 두 손으로 줄을 번갈아 잡고 다리로 감아 오른다
-      else if(p.climb&&p.climb2){const sw=p.moving?Math.sin(p.walkT*9)*.28:0;hero.armF.rotation.z=3.05+sw;hero.armB.rotation.z=3.05-sw;hero.armF.scale.y=hero.armB.scale.y=1.7;hero.legL.rotation.z=.12-sw*.5;hero.legR.rotation.z=-.12+sw*.5;}}   // 줄에 매달릴 때는 두 팔을 머리 위로 뻗어 번갈아 옮겨 잡는다
+      else if(p.climb&&p.climb2){const sw=p.moving?Math.sin(p.walkT*9)*.22:0,k=AGESC[AGE];hero.armF.rotation.z=2.98+sw;hero.armB.rotation.z=2.98-sw;hero.armF.scale.y=hero.armB.scale.y=1.2;hero.legL.rotation.z=.12-sw*.5;hero.legR.rotation.z=-.12+sw*.5;
+        if(p.climbHz)hero.g.position.y=-(p.climbY+2+(19+8.6*1.2)*k-1.5);}}   // 줄에 매달릴 때는 손이 줄을 쥐고 머리는 줄 바로 밑에 온다(2026-12-08. 전에는 손이 줄을 뚫고 올라가고 머리가 줄에 걸쳤다)   // 줄에 매달릴 때는 두 팔을 머리 위로 뻗어 번갈아 옮겨 잡는다
     kidM.g.visible=!!kid&&state!=='end';if(kidM.g.visible)poseChild(kidM,kid.x,300,1,kid.t,kid.moving,false,false,0);
     // 등불
     const grabL=lantern.held&&p.held&&p.onGround&&!p.dead,lx=grabL?p.x+7-p.face*8:lantern.x+4,ly=lantern.y+7,lz=lantern.held?5+heroZ:2;lanternM.position.set(lx,-ly,lz);flare.position.set(lx,-ly,lz+6);
