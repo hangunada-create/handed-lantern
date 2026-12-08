@@ -1,0 +1,22 @@
+// 잡기 단서 점검: 잡을 수 있는 것 곁에 서면(잡기를 누르지 않은 채) 아이가 손을 뻗는 단서(p.cue)가 켜져야 한다.
+const g=require('./h4.js');const E=g.ev;let bad=0,n=0;
+const at=(name,kind,setup)=>{g.initWorld();E("state='play'");E(setup);g.run(.15,{});const q=g.p.cue;n++;const ok=q&&(kind===q.k);if(!ok)bad++;console.log((ok?'   ':'!! ')+name+' → '+(q?q.k:'없음'));};
+const put=(x,f,age=0)=>`AGE=${age};pendingAge=${age};lantern.inHand=false;lantern.held=true;p.x=${x}-7;p.y=${f}-28;p.vy=0;p.onGround=true;{let b=0,bd=1e9;checkpoints.forEach((c,i)=>{const d=Math.abs(c.x-p.x);if(d<bd){bd=d;b=i;}});cpi=b;}`;
+at('1장 말뚝 펄의 말뚝','stake',put("MUDS[0].stakes[0]-10","MUDS[0].y")+"p.sink=6;");
+at('상자','crate',"{const o=objs.find(o=>o.type==='crate');"+put("o.x-9","o.y+o.h")+"}");
+at('쓰러진 몸','body',"{const gy=p.y+28;objs.push({type:'body',x:p.x+20,y:gy-14,w:28,h:14,vy:0});}"+put("p.x+7","p.y+28"));
+at('덕장 그물','net',"{const q=NETS[0];"+put("q.x+q.w/2","q.y+q.h")+"}");
+at('5장 끊어진 사다리(머리 위)','net',"{const q=LADDER;"+put("q.x+q.w/2","q.y+q.h+40",2)+"objs.push({type:'crate',x:q.x-3,y:q.y+q.h+40,w:20,h:56,vy:0});}");
+at('4장 갑판 버팀 기둥','hold',put("HOLDS[0]+4","250",2));
+at('수문 지렛대','lever',put("WHEEL.x","300",1));
+at('고풀이 매듭 줄','knot',put("KEDGE-10","140"));
+at('떼배 부표 줄','line',"knot.done=true;knot.n=7;raft.free=true;raft.x=RAFT_DOCK;"+put("raft.x+20","raft.y",1));
+at('방: 떼배 줄','line',"{const r=RM.ferry.r;"+put("r.x+30","r.y",1)+"}");
+at('방: 등불 끌어올리기 줄','hoist',put("O3+330","160"));
+at('방: 물바퀴','wheel',put("RM.swap.w1","250",1));
+at('방: 장롱','hide',put("RM.hide.ws[0]","250",2));
+at('방: 매인 줄 말뚝','moor',put("O13+176","250",1));
+at('방: 줄 끝','rope',"{const q=RM.rope;"+put("q.ex","q.ey+1")+"}");
+at('방: 뻘배','sled',"{const o=objs.find(o=>o.type==='sled');"+put("o.x+17","o.y")+"}");
+at('방: 파도 버팀 기둥','hold',"{const z=RWAVE[0];"+put("z.holds[0]","250",2)+"}");
+console.log('잡기 단서',n-bad,'/',n);

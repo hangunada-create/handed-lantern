@@ -23,3 +23,4 @@ if(g.p.dead){run(2.6);until(()=>g.p.x>=8738,{right:1},5);}else if(g.p.x>8910)con
 console.log('  몸',g.bodies());
 until(()=>E("flowT%11")>8.3&&E("flowT%11")<8.5,{},12);cross();run(.2);log('3 정조에 건넘 cp'+g.cpi);
 until(()=>g.state!=='play'||g.p.dead,{right:1},8);log('4 장화 '+g.state);run(9);log('4장 시작 AGE'+E("AGE"));g.render();console.log('render ok');
+{run(3);const okj=g.state==='play'&&E("cpOrd()")===19&&g.lantern.held&&!g.p.dead&&E("AGE")===2;console.log((okj?'  OK ':'  !! ')+'3장→4장 이음: 상태 '+g.state+' 자리 '+E("cpOrd()")+' 등불 '+g.lantern.held+' 나이 '+E("AGE"));}

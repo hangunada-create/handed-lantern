@@ -38,3 +38,4 @@ function cross(){until(()=>g.p.x+14>=3718,{right:1},3);for(let i=0;i<3;i++){hop(
 until(()=>g.p.x+14>=3658,{right:1});jumpRight(.5);run(.3);log('7 바위턱');cross();log('  말뚝3');until(()=>g.p.dead,{},40);log('  물에 잠김');run(2.6);
 cross();for(let i=0;i<25&&!g.p.dead;i++)run(1);log('  떠오른 몸 위');g.setJump();run(.5,{right:1,jump:1});until(()=>g.p.onGround||g.p.dead,{right:1},2);log('  높은 바위');
 until(()=>g.state!=='play'||g.p.dead,{right:1},8);log('끝 '+g.state);run(12);console.log('상태',g.state,'넋',g.spirit.x.toFixed(0),g.spirit.a.toFixed(2));g.render();console.log('render ok');
+{const E=g.ev;run(3);const okj=g.state==='play'&&E("cpOrd()")===9&&g.lantern.held&&!g.p.dead&&E("AGE")===0;console.log((okj?'  OK ':'  !! ')+'1장→2장 이음: 상태 '+g.state+' 자리 '+E("cpOrd()")+' 등불 '+g.lantern.held+' 나이 '+E("AGE"));}

@@ -105,6 +105,7 @@ const statics=[
   {x:8900,y:250,w:500,h:250,rock:true},                    // 물골 건너, 방조제 끝 (장화)
   // ===== 4장: 폭풍의 바다 =====
   {x:9600,y:250,w:500,h:14,prop:true},                     // 어선 갑판
+  {x:9600,y:216,w:8,h:34,prop:true},                       // 고물 난간: 파도에 쓸려도 여기 걸려 바다로 떨어지지 않는다 (2026-12-08)
   {x:10500,y:250,w:600,h:14,prop:true},                    // 부서진 선체
   {x:11100,y:262,w:800,h:6,prop:true},                     // 흰 천의 길
   // ===== 5장: 등대 =====
@@ -622,6 +623,7 @@ function drawCh345(lo,hi){
     ctx.fillStyle=PAPER;ctx.fillRect(9734,214,12,10);ctx.fillRect(9756,214,12,10);
     ctx.strokeStyle=PAPER;ctx.lineWidth=.9;ctx.beginPath();ctx.arc(9752,236,5,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(9747.5,236.5);ctx.lineTo(9752,233);ctx.lineTo(9756.5,236.5);ctx.stroke();  // 아버지 배의 문양
     haloFill(()=>hullPath(9600,10100,250,false,true),1.8,C_HULL);
+    ctx.fillStyle=C_HULL;ctx.strokeStyle=K;ctx.lineWidth=1.8;ctx.fillRect(9600,216,8,34);ctx.strokeRect(9600,216,8,34);
     ctx.fillStyle=PAPER;ctx.beginPath();for(let x=9612;x<10080;x+=46)gouge(x,256,x+30,255.4,.6);for(let x=9630;x<10060;x+=60)gouge(x,263,x+24,262.6,.45);ctx.fill();
     ctx.strokeStyle=PAPER;ctx.lineWidth=5.4;seg(9840,250,9840,128);ctx.strokeStyle=INK;ctx.lineWidth=3.4;seg(9840,250,9840,128);ctx.lineWidth=.8;seg(9840,132,9700,236);seg(9840,132,9990,236);seg(9840,132,10096,246);
     for(const h of [9700,9990])drawPost(h,250,24);drawPost(9840,250,24);}
@@ -723,6 +725,7 @@ function spawn(){
   camX=clamp(p.x+7-VW*.42,-180,WORLD_END-VW);
   if(Math.floor(cpOrd())===8){t2Level=BASIN2.low;t2T=0;}
   if(c.room&&c.room.reset)c.room.reset();
+  if(typeof waveT!=='undefined'&&(c.x>WAVEZ[0]-60&&c.x<WAVEZ[1]+60||rwaveAt(c.x,c.y+1)))waveT=2.1;   // 파도가 치는 곳에서는 파도가 막 지나간 뒤에 깨어난다 (2026-12-08)
 }
 initWorld();
 
@@ -855,6 +858,34 @@ function movePX(dx,allowStep){
     if(rise>0&&rise<=6&&p.vy>=0&&freeAt(p.x,s.y-p.h)){p.y=s.y-p.h;continue;}   // 내려앉다가 모서리에 살짝 걸리면 옆으로 밀리지 않고 그 위에 선다
     p.x=dx>0?s.x-p.w:s.x+s.w;
   }
+}
+/* ---------- 잡기 단서 (2026-12-08): 지금 잡기를 누르면 붙잡을 것이 있으면 그 자리를 돌려준다. 아이는 그쪽으로 빈 손을 뻗고, 폰의 잡기 단추 테두리가 밝아진다.
+   잡을 수 있는 모든 것에 똑같이 쓴다: 말뚝, 버팀 기둥, 그물·사다리·줄, 상자·몸, 지렛대, 매듭 줄, 부표 줄, 도르래 줄, 물바퀴, 장롱, 매인 줄, 줄 끝, 뻘배 ---------- */
+function grabCue(){
+  if(!p||p.dead||inp('grab')||p.climb||p.hang||p.held||p.pull)return null;
+  const c=p.x+7,f=p.y+p.h,og=p.onGround,near=(x,d)=>Math.abs(c-x)<=d;
+  if(p.sink>0){let b=null;for(const x of STAKE_LIST)if(near(x,16)&&(b===null||Math.abs(c-x)<Math.abs(c-b)))b=x;return b===null?null:{x:b,y:f-22,k:'stake'};}
+  if(og){
+    if(c>WAVEZ[0]&&c<WAVEZ[1]&&f>225){const h=HOLDS.find(h=>near(h,13));if(h!==undefined)return{x:h,y:f-20,k:'hold'};}
+    {const z=rwaveAt(c,f);if(z){const h=z.holds.find(h=>near(h,13));if(h!==undefined)return{x:h,y:f-20,k:'hold'};}}
+    if(near(WHEEL.x,14)&&Math.abs(f-300)<2){const L=leverEnds();return{x:L.hx,y:L.hy,k:'lever'};}
+    if(!knot.done&&Math.abs(f-140)<2&&c>KEDGE-44)return{x:c+10,y:f-15,k:'knot'};
+    if(raft.free&&onTop(p,raft)&&raft.x<RAFT_MAX-2)return{x:c+11*p.face,y:232,k:'line'};
+    if(onTop(p,RM.ferry.r))return{x:c+11*p.face,y:f-34,k:'line'};
+    if(near(O3+330,13)&&Math.abs(f-160)<2)return{x:O3+322,y:f-24,k:'hoist'};
+    if(Math.abs(f-250)<2){const q=RM.swap;if(near(q.w1,13))return{x:q.w1,y:f-18,k:'wheel'};if(near(q.w2,13))return{x:q.w2,y:f-18,k:'wheel'};
+      const w=RM.hide.ws.find(w=>near(w,11));if(w!==undefined)return{x:w,y:f-18,k:'hide'};
+      if(near(O13+176,12))return{x:O13+176,y:238,k:'moor'};}
+    {const q=RM.rope;if(!q.held&&!q.wait){const P=q.PS[0];if(q.hook===1&&near(P.x,12)&&Math.abs(f-P.gy)<3)return{x:P.x,y:P.gy-10,k:'rope'};
+      if(!q.hook&&near(q.ex,12)&&Math.abs(f-1-q.ey)<10)return{x:q.ex,y:q.ey,k:'rope'};}}
+    {const sl=objs.find(o=>o.type==='sled'&&onTop(p,o));if(sl)return{x:c+8*p.face,y:f-3,k:'sled'};}
+    if(p.sink===0){const o=adjacentObj(p.face,8)||adjacentObj(-p.face,8);if(o)return{x:o.x+o.w/2<c?o.x+o.w-2:o.x+2,y:o.y+Math.min(5,o.h/2),k:o.type==='body'?'body':'crate'};}
+  }
+  // 그물·사다리·줄: 몸이 닿아 있으면 바로, 머리 위 뛰어 닿을 높이에 걸려 있으면 위로 손을 뻗는다
+  for(const q of netRects()){if(c<q.x-2||c>q.x+q.w+2)continue;const bot=q.y+q.h;
+    if(overlap(p,q))return{x:clamp(c,q.x+1,q.x+q.w-1),y:q.hz?q.y:Math.max(q.y,p.y-8),k:'net'};
+    if(og&&bot<=p.y+2&&bot>=p.y-58)return{x:clamp(c,q.x+1,q.x+q.w-1),y:bot,k:'net'};}
+  return null;
 }
 function adjacentObj(dir,tol,type){
   for(const o of objs){
@@ -1049,7 +1080,8 @@ function hazards(){
 function tick(dt){
   jumpBuf-=dt;
   if(state==='lamp'){lampTick(dt);return;}if(state==='epi'){epiTick(dt);return;}if(state==='end'&&finalEnd){endCardT+=dt;return;}
-  if(bGel.classList){const h=state==='play'&&p&&!p.dead&&p.sink>0&&!p.pull&&STAKE_LIST.some(x=>Math.abs(p.x+7-x)<=16);if(h!==bGhint){bGhint=h;bGel.classList.toggle('hint',h);}}
+  if(p){p.cue=state==='play'?grabCue():null;if(p.cue&&p.onGround&&!p.moving&&!inp('left')&&!inp('right')&&Math.abs(p.cue.x-(p.x+7))>5&&p.cue.k!=='line')p.face=Math.sign(p.cue.x-(p.x+7));}
+  if(bGel.classList){const h=!!(p&&p.cue);if(h!==bGhint){bGhint=h;bGel.classList.toggle('hint',h);}}
   if(state==='title'){worldTick(dt);return;}
   if(state==='play'){
     if(!p.dead&&!p.caught)stepPlayer(dt);
@@ -1782,7 +1814,7 @@ function init3D(){
   
   for(const x of [SARI.net+2,SARI.x2-4])fixSeg(M.wood,3,x,330,x,226,-10);add(new T.PlaneGeometry(SARI.x2-SARI.x-6,70,12,6),M.net,(SARI.x+SARI.x2)/2,-272,-26,null,true);
   // 4장: 어선, 조각, 헛배, 흰 천의 길
-  gbox(9600,250,500,44,0,64,M.hull);gbox(9726,206,52,44,-20,20,M.cabin);gbox(9720,200,64,6,-20,24,M.wood);fixSeg(M.wood,4,9840,250,9840,128,-12);
+  gbox(9600,250,500,44,0,64,M.hull);gbox(9600,216,8,34,0,64,M.hull);gbox(9598,212,12,4,0,68,M.wood);gbox(9726,206,52,44,-20,20,M.cabin);gbox(9720,200,64,6,-20,24,M.wood);fixSeg(M.wood,4,9840,250,9840,128,-12);
   fixSeg(M.dark,.8,9840,132,9700,236,-12);fixSeg(M.dark,.8,9840,132,9990,236,-12);fixSeg(M.dark,.8,9840,132,10096,246,-12);
   const mkPost=(x,y)=>{const g=new T.Group();box(3.4,24,3.4,M.wood,0,12,0,g);add(new T.TorusGeometry(3.2,.7,4,8),M.steel,3.6,14,0,g);g.position.set(x,-y,-8);sc.add(g);return g;};
   for(const h of [9700,9840,9990])mkPost(h,250);
@@ -1827,6 +1859,8 @@ function init3D(){
         if(lantern.held){hero.armF.rotation.z=-.55;hero.armF.scale.y=1;}else{hero.armF.rotation.z=reach;hero.armF.scale.y=pull?1.45:1.3;}   // 등불 든 손은 뒤로 빼고, 빈 손으로 붙잡는다
         hero.g.rotation.z=push?-.34:pull?.3:(low?-.12:-.05);if(push){hero.legL.rotation.z=-.6+a*.35;hero.legR.rotation.z=.3+a*.35;}else if(pull){hero.legL.rotation.z=.55+a*.3;hero.legR.rotation.z=-.25+a*.3;}
         if(low)hero.g.position.y-=1.5;}
+      if(alive&&p.cue&&!p.sink){const q=p.cue,sh=p.y+28-21*AGESC[AGE],dx=(q.x-(p.x+7))*p.face;   // 잡을 수 있는 것 곁에서는 빈 손을 그쪽으로 뻗는다(모든 잡기 대상에 같은 몸짓, 2026-12-08)
+        if(dx>-5){hero.armB.rotation.z=Math.atan2(Math.max(3,dx+2),q.y-sh)+Math.sin(time*5)*.1;hero.armB.scale.y=clamp(Math.hypot(dx,q.y-sh)/12,1,1.4);}}
       if(alive&&p.onGround&&!p.held&&!p.climb&&RM.drift&&RM.drift.st==='dock'&&Math.abs(p.x+7-(O13+176))<18&&Math.abs(p.y+28-250)<2){const sh=p.y+28-21*AGESC[AGE],an=Math.atan2(Math.max(4,Math.abs(O13+176-(p.x+7))+4),238-sh);hero.armB.rotation.z=an;hero.armB.scale.y=1.15;if(p.moor){const w=Math.sin(time*16)*.12;hero.armB.rotation.z=an+w;hero.armF.rotation.z=an-w;hero.armF.scale.y=1.15;hero.g.rotation.z=-.12;}}   // 매인 줄 말뚝 곁에서는 매듭으로 손을 뻗고, 잡기를 누르고 있으면 두 손으로 매듭을 푼다
       if(alive&&p.wheel){const L=leverEnds(),sh=p.y+28-21*AGESC[AGE],an=Math.atan2(Math.max(3,Math.abs(L.hx-(p.x+7))+3),L.hy-sh);hero.armF.rotation.z=hero.armB.rotation.z=an;hero.armF.scale.y=hero.armB.scale.y=Math.min(1.6,Math.max(.9,Math.hypot(L.hx-(p.x+7),L.hy-sh)/13));hero.g.rotation.z=L.hy>270?-.15:0;hero.legL.rotation.z=.3;hero.legR.rotation.z=-.2;}   // 지렛대 끝을 두 손으로 쥐고 끌어내린다
       if(alive&&p.ropePull){   // 줄을 당긴다: 앞으로 뻗어 쥐고 몸 쪽으로 끌어오기를 두 손이 번갈아 한다. 끌어올 때 몸을 뒤로 젖힌다

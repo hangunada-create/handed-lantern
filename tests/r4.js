@@ -24,3 +24,4 @@ run(.2);g.setJump();run(.35,{jump:1,right:1});run(.5);if(!(g.p.onGround&&g.p.y+2
 until(()=>g.p.onGround&&g.p.y+28<=61&&g.p.x>12400||g.p.dead,{grab:1,right:1},4);log(' 등롱실 바닥, 등불 '+g.lantern.held);until(()=>g.state!=='play'||g.p.dead,{right:1},4);log(' 등롱실 '+g.state);
 run(6,{grab:1});console.log('  붙잡는 동안 phase',E("lampPh"),'넋',E("spirit.a").toFixed(2));run(3);console.log('  놓음 phase',E("lampPh"));
 until(()=>g.state==='epi',{},60);console.log('에필로그',g.state,E("camX|0"));run(4);until(()=>g.state==='end',{right:1},20);console.log('끝',g.state,E("finalEnd"),'kid',E("kid&&kid.x|0"));run(3);g.render();console.log('render ok');
+{const okj=g.state==='end'&&E("finalEnd");console.log((okj?'  OK ':'  !! ')+'엔딩까지: 상태 '+g.state);}
