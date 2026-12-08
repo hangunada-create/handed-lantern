@@ -3,7 +3,7 @@
 cd "$(dirname "$0")"
 awk '/<script>/{f=1;next} /<\/script>/{f=0} f' ../index.html > game.js
 fail=0
-for t in route neg fin3 r2 r3 r4 rr rr2 st cue fuzz; do
+for t in route neg fin3 r2 r3 r4 rr rr2 st cue rule fuzz; do
   n=$(node $t.js 2>&1 | grep -c '!!')
   echo "$t: 실패 $n"
   [ "$n" -gt 0 ] && fail=1
