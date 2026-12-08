@@ -110,13 +110,15 @@ function renderPlay(){const L=logs();if(!L.length){$('#play').innerHTML='<div cl
   const med=v=>{if(!v.length)return null;const s=v.slice().sort((a,b)=>a-b);return s[s.length>>1];};
   const fmt=s=>s==null?'-':(s>=60?Math.floor(s/60)+'분 ':'')+Math.round(s%60)+'초';
   const firstCp=fresh.map(a=>{const c=a.find(e=>e.e==='cp');return c?c.t:null;}).filter(x=>x!=null);
+  const fps={t:[],d:[]},ready=[];for(const a of ss){const st=a[0];if(st&&st.ready)ready.push(st.ready/1000);for(const e of a)if(e.e==='cp'&&e.f)(st&&st.touch?fps.t:fps.d).push(e.f);}
   const bars=(obj,label)=>{const ent=Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,8);const mx=Math.max(1,...ent.map(e=>e[1]));return ent.length?ent.map(([k,v])=>`<div class="hbar"><span title="${esc(label(k))}">${esc(label(k))}</span><b style="width:${v/mx*200}px"></b>${v}</div>`).join(''):'<div class="sub">없음</div>';};
   const CN={mud:'펄에 잠김',drown:'물에 잠김',oyster:'굴에 베임',fall:'떨어짐',deep:'깊은 펄',ghost:'헛배에 끌려감',sunk:'가라앉음',cargo:'그물',rope:'줄'};
   $('#play').innerHTML=`<div class="grid g5">
    <div class="card"><div class="sub">판 수</div><div class="big">${ss.length}</div><div class="sub">처음부터 ${fresh.length} · 폰 ${touch}</div></div>
    <div class="card"><div class="sub">엔딩까지 간 판</div><div class="big">${ended}</div></div>
    <div class="card"><div class="sub">쓰러짐 합계</div><div class="big">${Object.values(cause).reduce((a,b)=>a+b,0)}</div></div>
-   <div class="card"><div class="sub">시작→첫 자리 (중간값)</div><div class="big" style="font-size:24px">${fmt(med(firstCp))}</div><div class="sub">C1 첫 행동</div></div></div>
+   <div class="card"><div class="sub">시작→첫 자리 (중간값)</div><div class="big" style="font-size:24px">${fmt(med(firstCp))}</div><div class="sub">C1 첫 행동</div></div>
+   <div class="card"><div class="sub">초당 화면 수 (중간값)</div><div class="big" style="font-size:24px">폰 ${med(fps.t)==null?'-':med(fps.t)} · 컴퓨터 ${med(fps.d)==null?'-':med(fps.d)}</div><div class="sub">E3 · 첫 화면 준비 ${med(ready)==null?'-':med(ready).toFixed(1)+'초'}</div></div></div>
    <div class="grid g2" style="margin-top:12px">
    <div class="card"><b>장별 머문 시간 (중간값)</b>${[1,2,3,4,5].map(c=>`<div class="hbar"><span>${c}장</span><b style="width:${Math.min(200,(med(chT[c])||0)/6)}px"></b>${fmt(med(chT[c]))} <span class="sub">(${chT[c].length}판)</span></div>`).join('')}<div class="sub">D1 분량 판단에 씁니다.</div></div>
    <div class="card"><b>가장 많이 쓰러진 자리</b>${bars(spot,k=>nameOf(+k))}<div class="sub">A2·B4: 같은 자리에서 여러 번 쓰러지면 단서가 부족하다는 신호입니다.</div></div>

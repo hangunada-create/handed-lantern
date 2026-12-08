@@ -7,7 +7,7 @@ def gz(p):
     b=open(os.path.join(ROOT,p),'rb').read();return len(b),len(gzip.compress(b,9))
 async def main():
     out={}
-    a,b=gz('index.html');c,d=gz('lib/three.min.js');out['size']={'index_html':a,'index_gzip':b,'three':c,'three_gzip':d,'total':a+c,'total_gzip':b+d}
+    fs=['index.html','js/world.js','js/core.js','js/draw2d.js','js/draw3d.js','js/main.js'];a=sum(gz(f)[0] for f in fs);b=sum(gz(f)[1] for f in fs);c,d=gz('lib/three.min.js');out['size']={'game':a,'game_gzip':b,'three':c,'three_gzip':d,'total':a+c,'total_gzip':b+d}
     async with async_playwright() as pw:
         br=await pw.chromium.launch(args=['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
         for name,rate in [('ready_ms',1),('ready_ms_cpu4x',4)]:
