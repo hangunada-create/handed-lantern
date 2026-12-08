@@ -107,6 +107,9 @@ function renderPlay(){const L=logs();if(!L.length){$('#play').innerHTML='<div cl
   for(const a of ss){let cur=null,t0=0;for(const e of a){const c=chOf(e.o);if(cur==null){cur=c;t0=e.t;}if(c!==cur){chT[cur].push(e.t-t0);cur=c;t0=e.t;}
       if(e.e==='die'){spot[e.o]=(spot[e.o]||0)+1;cause[e.c]=(cause[e.c]||0)+1;}
       if(e.e==='quit')quit[e.o]=(quit[e.o]||0)+1;}}
+  // 막힌 자리: 한 자리에 3분 넘게 머물렀거나 3번 넘게 쓰러진 판의 수
+  const stuck={};for(const a of ss){const per={};let prev=null;for(const e of a){const k=e.o;per[k]=per[k]||{t:0,d:0};if(prev&&prev.o===k)per[k].t+=e.t-prev.t;if(e.e==='die')per[k].d++;prev=e;}
+    for(const k in per)if(per[k].t>180||per[k].d>3)stuck[k]=(stuck[k]||0)+1;}
   const med=v=>{if(!v.length)return null;const s=v.slice().sort((a,b)=>a-b);return s[s.length>>1];};
   const fmt=s=>s==null?'-':(s>=60?Math.floor(s/60)+'분 ':'')+Math.round(s%60)+'초';
   const firstCp=fresh.map(a=>{const c=a.find(e=>e.e==='cp');return c?c.t:null;}).filter(x=>x!=null);
@@ -122,6 +125,7 @@ function renderPlay(){const L=logs();if(!L.length){$('#play').innerHTML='<div cl
    <div class="grid g2" style="margin-top:12px">
    <div class="card"><b>장별 머문 시간 (중간값)</b>${[1,2,3,4,5].map(c=>`<div class="hbar"><span>${c}장</span><b style="width:${Math.min(200,(med(chT[c])||0)/6)}px"></b>${fmt(med(chT[c]))} <span class="sub">(${chT[c].length}판)</span></div>`).join('')}<div class="sub">D1 분량 판단에 씁니다.</div></div>
    <div class="card"><b>가장 많이 쓰러진 자리</b>${bars(spot,k=>nameOf(+k))}<div class="sub">A2·B4: 같은 자리에서 여러 번 쓰러지면 단서가 부족하다는 신호입니다.</div></div>
+   <div class="card"><b>막힌 자리</b>${bars(stuck,k=>nameOf(+k))}<div class="sub">A2: 한 자리에 3분 넘게 머물렀거나 3번 넘게 쓰러진 판의 수입니다.</div></div>
    <div class="card"><b>쓰러진 까닭</b>${bars(cause,k=>CN[k]||k)}</div>
    <div class="card"><b>그만둔 자리</b>${bars(quit,k=>nameOf(+k))}<div class="sub">엔딩 전에 창을 닫은 마지막 자리입니다(중도 이탈).</div></div></div>`;
 }

@@ -26,7 +26,13 @@ let state = "title",
   stains = [],
   bubbles = [];
 const trail = new Float32Array(1700); // 등불이 지나간 자리(8px 칸마다 0~1)
+let stuckT = 0, // 같은 깨어나는 자리에서 더 멀리 나아가지 못한 시간(막힘)
+  stuckX = -1e9,
+  stuckCp = -1;
 function initWorld() {
+  stuckT = 0;
+  stuckX = -1e9;
+  stuckCp = -1;
   objs = [];
   initCh2();
   initCh345();
@@ -878,6 +884,36 @@ function spiritTick(dt) {
     while (s.wi < WAITS.length - 2 && p.x + 7 > WAITS[s.wi] - 50) s.wi++;
   }
   const play = state === "play";
+  {
+    // 막혔을 때: 되돌아와 다음에 붙잡을 것 위에 내려앉는다
+    const h = play ? hintNow() : null;
+    s.hint = h;
+    if (h) {
+      const dx = h[0] - s.x,
+        arrived = Math.abs(dx) <= 1.5;
+      s.x += clamp(dx, -240 * dt, 240 * dt);
+      s.moving = !arrived;
+      s.fly = !arrived;
+      s.y += (h[1] - s.y) * Math.min(1, dt * (arrived ? 8 : 3));
+      s.alt += ((s.fly ? 22 : 0) - s.alt) * Math.min(1, dt * 5);
+      s.t += dt;
+      s.a = 1;
+      s.back = arrived ? p.x + 7 < s.x : dx < 0;
+      if (arrived) s.perch = { x: s.x, y: h[1] };
+      if (arrived && !s.hinted) {
+        s.hinted = true;
+        sfx("wing");
+      }
+      s.dest = null;
+      s.wasHint = true;
+      return;
+    }
+    if (s.wasHint) {
+      s.wasHint = false;
+      s.back = false;
+    }
+    s.hinted = false;
+  }
   if (play) {
     if (s.dest == null || s.dest < s.x || s.dest > s.x + 700) s.dest = s.x;
     if (p.x + 7 > s.x - 95 || (s.fly && s.dest > s.x + 1)) s.dest = Math.max(s.dest, p.x + 290);
@@ -892,6 +928,8 @@ function spiritTick(dt) {
     const sw = waterAt(s.x);
     if (sw !== null) top = Math.min(top, sw - 1);
   }
+  if (s.perch && Math.abs(s.x - s.perch.x) < 2) top = s.perch.y; // 단서로 앉았던 자리에서는 다시 날 때까지 그대로 앉아 있는다
+  else s.perch = null;
   if (!play || d > 1 || Math.abs(top - s.y) > 5) s.fly = true;
   else s.fly = false;
   const wary = s.x >= LOWD.x - 10 && s.x < LOWD.x2 && tideLv() < 314;
@@ -902,6 +940,37 @@ function spiritTick(dt) {
   s.y += (top - s.y) * Math.min(1, dt * 6);
   s.alt += ((s.fly ? (wary ? 58 : 22) : 0) - s.alt) * Math.min(1, dt * 5);
   if (!play && d < 140) s.a = Math.max(0, s.a - dt * 0.5);
+}
+/* ---------- 막혔을 때 넋이 주는 단서 (2026-12-08): 같은 자리에서 75초 넘게 더 나아가지 못하면, 앞서 가던 넋이 되돌아와
+   다음에 붙잡을 것 위에 내려앉아 기다린다. 나아가면 다시 앞서 간다. 글로 알려 주지 않는다. 새 퍼즐을 만들면 여기에 한 줄 더한다 ---------- */
+const STUCK_AFTER = 75;
+const HINTS = [
+  { a: 900, b: 1250, when: () => true, at: () => [MUDS[0].stakes[0], MUD_TOP - 30] }, // 말뚝 펄: 말뚝
+  { a: 5404, b: 5560, when: () => net.st === "stuck", at: () => [NETR.x + NETR.w / 2, BOATD.y - 36] }, // 투망: 그물 아랫단
+  { a: 5880, b: 6012, when: () => !knot.done, at: () => [KEDGE - 6, 138] }, // 고풀이: 방파제 끝의 매듭 줄
+  { a: 6000, b: 6560, when: () => raft.free && onTop(p, raft) && raft.x < RAFT_MAX - 2, at: () => [p.x + 46, 231] }, // 떼배: 머리 위 부표 줄
+  {
+    a: 6620,
+    b: 6840,
+    when: () => objs.some((o) => o.type === "crate" && o.w === 16 && o.x > 6740 && o.x < 6900),
+    at: () => {
+      const o = objs.find((o) => o.type === "crate" && o.w === 16 && o.x > 6740 && o.x < 6900);
+      return [o.x + 8, o.y - 1];
+    },
+  }, // 도르래: 작은 어구 상자
+  { a: 8200, b: 8440, when: () => gate.y > GATE.closed - 4, at: () => [leverEnds().hx, leverEnds().hy - 2] }, // 수문: 지렛대 손잡이
+  { a: 9600, b: 10100, when: () => true, at: () => [HOLDS.find((h) => h > p.x + 20) || HOLDS[HOLDS.length - 1], 250] }, // 갑판: 다음 버팀 기둥 밑동
+  { a: O3 + 200, b: O3 + 420, when: () => true, at: () => [O3 + 330, 118] }, // 등불 끌어올리기: 도르래 기둥
+  { a: O5 - 60, b: O5 + 150, when: () => RM.swap.s < 0.9, at: () => [RM.swap.w1, 221] }, // 물 옮기기: 첫 물바퀴
+  { a: O5 + 250, b: O5 + 330, when: () => RM.swap.s > 0.1, at: () => [RM.swap.w2, 221] }, // 물 옮기기: 둘째 물바퀴
+  { a: O9 - 60, b: O9 + 700, when: () => true, at: () => [RM.hide.ws.find((w) => w > p.x + 12) || RM.hide.ws[RM.hide.ws.length - 1], 204] }, // 장롱에 숨기: 다음 장롱 위
+  { a: O13 - 60, b: O13 + 260, when: () => RM.drift.st === "dock", at: () => [O13 + 176, 238] }, // 등불 떠내려 보내기: 매인 줄 말뚝
+];
+function hintNow() {
+  if (stuckT < STUCK_AFTER || !p || p.dead) return null;
+  const c = p.x + 7;
+  for (const h of HINTS) if (c >= h.a && c < h.b && h.when()) return h.at();
+  return null;
 }
 /* 도깨비불: 펄 위 말뚝 곁에 떠서, 아이 쪽으로 다가왔다 물러나며 부른다 */
 function wispTick(dt) {
@@ -1251,6 +1320,14 @@ function tick(dt) {
     const mv = inp("left") || inp("right") || inp("jump");
     stillT = state === "play" && p && !p.dead && !mv ? stillT + dt : 0;
     waitK += ((stillT > 1.2 ? 2.5 : 1) - waitK) * Math.min(1, dt * 3);
+  }
+  if (state === "play" && p) {
+    // 막힘 재기: 같은 깨어나는 자리에서 더 멀리 나아가지 못한 시간
+    if (cpi !== stuckCp || p.x > stuckX + 30 || Math.abs(p.x - stuckX) > 2000) {
+      stuckCp = cpi;
+      stuckX = p.x;
+      stuckT = 0;
+    } else stuckT += dt;
   }
   if (p && (cueN = (cueN + 1) % 6) === 0) {
     p.cue = state === "play" ? grabCue() : null;
