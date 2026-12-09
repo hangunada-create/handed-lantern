@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/flat.gdshader" id="1_0mk24"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_0mk24")
+shader_parameter/dry = null
+shader_parameter/wet = null
+shader_parameter/cut = null

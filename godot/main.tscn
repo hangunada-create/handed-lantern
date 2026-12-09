@@ -1,0 +1,372 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game.gd" id="1_kek77"]
+[ext_resource type="Script" path="res://parts/ground.gd" id="2_4c57u"]
+[ext_resource type="Script" path="res://parts/mud.gd" id="3_efxa6"]
+[ext_resource type="Script" path="res://parts/stake.gd" id="4_dg77c"]
+[ext_resource type="Script" path="res://parts/checkpoint.gd" id="5_ycdy4"]
+[ext_resource type="Material" path="res://shaders/wood.tres" id="6_w48qg"]
+[ext_resource type="Material" path="res://shaders/farflat.tres" id="7_vivmo"]
+[ext_resource type="Material" path="res://shaders/water.tres" id="8_2cqfq"]
+[ext_resource type="Material" path="res://shaders/dark.tres" id="9_yaehf"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_074og"]
+sky_top_color = Color(0.025, 0.045, 0.13, 1)
+sky_horizon_color = Color(0.78, 0.36, 0.22, 1)
+sky_curve = 0.045
+ground_bottom_color = Color(0.03, 0.04, 0.06, 1)
+ground_horizon_color = Color(0.3, 0.17, 0.16, 1)
+sun_angle_max = 7.0
+sun_curve = 0.12
+
+[sub_resource type="Sky" id="Sky_cegan"]
+sky_material = SubResource("ProceduralSkyMaterial_074og")
+
+[sub_resource type="Environment" id="Environment_82xsv"]
+background_mode = 2
+sky = SubResource("Sky_cegan")
+ambient_light_source = 3
+ambient_light_energy = 0.32
+reflected_light_source = 2
+tonemap_mode = 2
+tonemap_exposure = 0.95
+glow_enabled = true
+glow_intensity = 0.45
+glow_bloom = 0.15
+fog_enabled = true
+fog_light_color = Color(0.2, 0.16, 0.22, 1)
+fog_density = 0.0055
+fog_sky_affect = 0.25
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 1.05
+
+[sub_resource type="BoxMesh" id="BoxMesh_getpj"]
+size = Vector3(0.12, 2.4, 0.12)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ryguw"]
+size = Vector3(0.12, 2.4, 0.12)
+
+[sub_resource type="BoxMesh" id="BoxMesh_d13ii"]
+size = Vector3(1.2, 0.12, 0.12)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_1u8w0"]
+size = Vector2(900, 500)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_0odxb"]
+size = Vector2(3, 16)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_lswn8"]
+size = Vector2(3, 16)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_a6jrf"]
+size = Vector2(3.5, 16)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_xuqvo"]
+size = Vector2(70, 3)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_qsp4k"]
+size = Vector2(120, 4.6)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_kq58d"]
+size = Vector2(200, 6.2)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_seu75"]
+size = Vector2(260, 7.8)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_htxhm"]
+top_radius = 0.1
+bottom_radius = 0.14
+height = 3.4
+radial_segments = 5
+
+[sub_resource type="MultiMesh" id="MultiMesh_jq2sk"]
+transform_format = 1
+instance_count = 140
+mesh = SubResource("CylinderMesh_htxhm")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4k2k6"]
+top_radius = 5.6
+bottom_radius = 70.0
+height = 17.0
+radial_segments = 5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_0rl1p"]
+top_radius = 8.8
+bottom_radius = 110.0
+height = 27.0
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ok6jj"]
+top_radius = 6.4
+bottom_radius = 80.0
+height = 19.0
+radial_segments = 5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_facbu"]
+top_radius = 11.2
+bottom_radius = 140.0
+height = 22.0
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_b1qrp"]
+top_radius = 7.2
+bottom_radius = 90.0
+height = 14.0
+radial_segments = 5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_come4"]
+top_radius = 0.16
+bottom_radius = 0.2
+height = 7.0
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_h8e4i"]
+top_radius = 0.128
+bottom_radius = 0.16
+height = 5.0
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4lmeg"]
+top_radius = 0.176
+bottom_radius = 0.22
+height = 8.0
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_0cp0l"]
+top_radius = 0.144
+bottom_radius = 0.18
+height = 6.0
+radial_segments = 6
+
+[sub_resource type="BoxMesh" id="BoxMesh_d2t1y"]
+size = Vector3(2.6, 0.04, 0.04)
+
+[node name="놀이판" type="Node3D" unique_id=205006739]
+script = ExtResource("1_kek77")
+
+[node name="하늘과 안개" type="WorldEnvironment" parent="." unique_id=2047240071]
+environment = SubResource("Environment_82xsv")
+
+[node name="지는 해" type="DirectionalLight3D" parent="." unique_id=1995679542]
+transform = Transform3D(-0.9061831, 0.054884627, -0.41930872, 0, 0.99154204, 0.12978603, 0.42288548, 0.11760991, -0.8985187, 0, 0, 0)
+light_color = Color(1, 0.58, 0.36, 1)
+light_energy = 0.9
+shadow_enabled = true
+directional_shadow_max_distance = 90.0
+
+[node name="카메라" type="Camera3D" parent="." unique_id=291350334]
+transform = Transform3D(1, 0, 0, 0, 0.9848077, 0.17364818, 0, -0.17364818, 0.9848077, 10, -5.9, 34)
+fov = 27.0
+far = 900.0
+
+[node name="판" type="Node3D" parent="." unique_id=1682630653]
+
+[node name="왼쪽 끝 바위" type="Node3D" parent="판" unique_id=1359723588]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 10, 0)
+script = ExtResource("2_4c57u")
+width_px = 80.0
+height_px = 700.0
+rock = true
+
+[node name="갯길" type="Node3D" parent="판" unique_id=980778976]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, -15, 0)
+script = ExtResource("2_4c57u")
+width_px = 680.0
+
+[node name="갯고랑 1" type="Node3D" parent="판" unique_id=885373120]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, -16.5, 0)
+script = ExtResource("2_4c57u")
+width_px = 60.0
+
+[node name="갯길 2" type="Node3D" parent="판" unique_id=221275880]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31, -15, 0)
+script = ExtResource("2_4c57u")
+width_px = 120.0
+
+[node name="갯고랑 2" type="Node3D" parent="판" unique_id=1128145435]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35.5, -16.5, 0)
+script = ExtResource("2_4c57u")
+width_px = 60.0
+
+[node name="갯길 3" type="Node3D" parent="판" unique_id=834375335]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40, -15, 0)
+script = ExtResource("2_4c57u")
+width_px = 120.0
+
+[node name="갯고랑 3" type="Node3D" parent="판" unique_id=1869571867]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44.75, -16.6, 0)
+script = ExtResource("2_4c57u")
+width_px = 70.0
+
+[node name="말뚝 펄 앞" type="Node3D" parent="판" unique_id=1633892146]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49.75, -15, 0)
+script = ExtResource("2_4c57u")
+width_px = 130.0
+
+[node name="두 펄 사이" type="Node3D" parent="판" unique_id=1409726653]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 64, -15, 0)
+script = ExtResource("2_4c57u")
+width_px = 80.0
+
+[node name="넓은 펄 건너" type="Node3D" parent="판" unique_id=2066692196]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 88.1, -15, 0)
+script = ExtResource("2_4c57u")
+width_px = 420.0
+
+[node name="오른쪽 끝 바위" type="Node3D" parent="판" unique_id=2097013426]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100.6, 10, 0)
+script = ExtResource("2_4c57u")
+width_px = 80.0
+height_px = 700.0
+rock = true
+
+[node name="말뚝 펄(삼키는 펄)" type="Node3D" parent="판" unique_id=1203361706]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 57.5, -15, 0)
+script = ExtResource("3_efxa6")
+width_px = 180.0
+rate = 12.0
+keeps_body = false
+
+[node name="넓은 펄(몸이 남는다)" type="Node3D" parent="판" unique_id=1408676191]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 71.8, -15, 0)
+script = ExtResource("3_efxa6")
+width_px = 232.0
+
+[node name="말뚝" type="Node3D" parent="판" unique_id=368305744]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.5, -15, 0)
+script = ExtResource("4_dg77c")
+
+[node name="깨어나는 자리 1" type="Node3D" parent="판" unique_id=1133015369]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -15, 0)
+script = ExtResource("5_ycdy4")
+
+[node name="깨어나는 자리 2" type="Node3D" parent="판" unique_id=1933457829]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, -15, 0)
+script = ExtResource("5_ycdy4")
+
+[node name="깨어나는 자리 3" type="Node3D" parent="판" unique_id=1820902061]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63.5, -15, 0)
+script = ExtResource("5_ycdy4")
+
+[node name="깨어나는 자리 4" type="Node3D" parent="판" unique_id=1876069269]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80, -15, 0)
+script = ExtResource("5_ycdy4")
+
+[node name="끝" type="Node3D" parent="판" unique_id=772214178]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 95, -15, 0)
+
+[node name="문틀" type="Node3D" parent="판/끝" unique_id=1520593999]
+
+[node name="기둥 왼쪽" type="MeshInstance3D" parent="판/끝/문틀" unique_id=746906626]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 1.2, -0.6)
+material_override = ExtResource("6_w48qg")
+mesh = SubResource("BoxMesh_getpj")
+
+[node name="기둥 오른쪽" type="MeshInstance3D" parent="판/끝/문틀" unique_id=1247040664]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 1.2, -0.6)
+material_override = ExtResource("6_w48qg")
+mesh = SubResource("BoxMesh_ryguw")
+
+[node name="상인방" type="MeshInstance3D" parent="판/끝/문틀" unique_id=1822078027]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, -0.6)
+material_override = ExtResource("6_w48qg")
+mesh = SubResource("BoxMesh_d13ii")
+
+[node name="배경" type="Node3D" parent="." unique_id=1159488044]
+
+[node name="먼 갯벌" type="MeshInstance3D" parent="배경" unique_id=276152585]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, -15.02, -262)
+material_override = ExtResource("7_vivmo")
+mesh = SubResource("PlaneMesh_1u8w0")
+
+[node name="고인 물" type="MeshInstance3D" parent="배경" unique_id=1417990991]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, -16.1, -6)
+material_override = ExtResource("8_2cqfq")
+mesh = SubResource("PlaneMesh_0odxb")
+
+[node name="@MeshInstance3D@2" type="MeshInstance3D" parent="배경" unique_id=760275557]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35.5, -16.1, -6)
+material_override = ExtResource("8_2cqfq")
+mesh = SubResource("PlaneMesh_lswn8")
+
+[node name="@MeshInstance3D@3" type="MeshInstance3D" parent="배경" unique_id=1772525408]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44.75, -16.15, -6)
+material_override = ExtResource("8_2cqfq")
+mesh = SubResource("PlaneMesh_a6jrf")
+
+[node name="갯골 1" type="MeshInstance3D" parent="배경" unique_id=2010131364]
+transform = Transform3D(0.9702957, 0, 0.2419219, 0, 1, 0, -0.2419219, 0, 0.9702957, 8, -15, -40)
+material_override = ExtResource("8_2cqfq")
+mesh = SubResource("PlaneMesh_xuqvo")
+
+[node name="갯골 2" type="MeshInstance3D" parent="배경" unique_id=918517635]
+transform = Transform3D(0.98768836, 0, -0.15643448, 0, 1, 0, 0.15643448, 0, 0.98768836, 52, -15, -75)
+material_override = ExtResource("8_2cqfq")
+mesh = SubResource("PlaneMesh_qsp4k")
+
+[node name="갯골 3" type="MeshInstance3D" parent="배경" unique_id=1931600150]
+transform = Transform3D(0.9961947, 0, 0.08715574, 0, 1, 0, -0.08715574, 0, 0.9961947, 20, -15, -130)
+material_override = ExtResource("8_2cqfq")
+mesh = SubResource("PlaneMesh_kq58d")
+
+[node name="갯골 4" type="MeshInstance3D" parent="배경" unique_id=1333236872]
+transform = Transform3D(0.9975641, 0, -0.06975647, 0, 1, 0, 0.06975647, 0, 0.9975641, 80, -15, -200)
+material_override = ExtResource("8_2cqfq")
+mesh = SubResource("PlaneMesh_seu75")
+
+[node name="김 양식 지주" type="MultiMeshInstance3D" parent="배경" unique_id=1138775243]
+material_override = ExtResource("9_yaehf")
+multimesh = SubResource("MultiMesh_jq2sk")
+
+[node name="먼 산 1" type="MeshInstance3D" parent="배경" unique_id=1383819809]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -90, -7.5, -420)
+material_override = ExtResource("9_yaehf")
+mesh = SubResource("CylinderMesh_4k2k6")
+
+[node name="먼 산 2" type="MeshInstance3D" parent="배경" unique_id=1534821610]
+transform = Transform3D(0.8571673, 0, 0.5150381, 0, 1, 0, -0.5150381, 0, 0.8571673, -30, -2.5, -434)
+material_override = ExtResource("9_yaehf")
+mesh = SubResource("CylinderMesh_0rl1p")
+
+[node name="먼 산 3" type="MeshInstance3D" parent="배경" unique_id=1096695063]
+transform = Transform3D(0.4694716, 0, 0.88294756, 0, 1, 0, -0.88294756, 0, 0.4694716, 40, -6.5, -448)
+material_override = ExtResource("9_yaehf")
+mesh = SubResource("CylinderMesh_ok6jj")
+
+[node name="먼 산 4" type="MeshInstance3D" parent="배경" unique_id=1577835638]
+transform = Transform3D(-0.05233594, 0, 0.9986295, 0, 1, 0, -0.9986295, 0, -0.05233594, 190, -5, -462)
+material_override = ExtResource("9_yaehf")
+mesh = SubResource("CylinderMesh_facbu")
+
+[node name="먼 산 5" type="MeshInstance3D" parent="배경" unique_id=1731677998]
+transform = Transform3D(-0.55919284, 0, 0.8290376, 0, 1, 0, -0.8290376, 0, -0.55919284, 290, -9, -476)
+material_override = ExtResource("9_yaehf")
+mesh = SubResource("CylinderMesh_b1qrp")
+
+[node name="앞쪽" type="Node3D" parent="." unique_id=1729859741]
+
+[node name="앞 말뚝" type="MeshInstance3D" parent="앞쪽" unique_id=1317910098]
+transform = Transform3D(0.9975641, -0.06975647, 0, 0.06975647, 0.9975641, 0, 0, 0, 1, 12, -13, 13)
+material_override = ExtResource("9_yaehf")
+mesh = SubResource("CylinderMesh_come4")
+
+[node name="@MeshInstance3D@4" type="MeshInstance3D" parent="앞쪽" unique_id=49258115]
+transform = Transform3D(0.9975641, -0.06975647, 0, 0.06975647, 0.9975641, 0, 0, 0, 1, 14.5, -14, 13)
+material_override = ExtResource("9_yaehf")
+mesh = SubResource("CylinderMesh_h8e4i")
+
+[node name="@MeshInstance3D@5" type="MeshInstance3D" parent="앞쪽" unique_id=706918068]
+transform = Transform3D(0.9975641, -0.06975647, 0, 0.06975647, 0.9975641, 0, 0, 0, 1, 47, -12.5, 13)
+material_override = ExtResource("9_yaehf")
+mesh = SubResource("CylinderMesh_4lmeg")
+
+[node name="@MeshInstance3D@6" type="MeshInstance3D" parent="앞쪽" unique_id=294784168]
+transform = Transform3D(0.9975641, -0.06975647, 0, 0.06975647, 0.9975641, 0, 0, 0, 1, 78, -13.5, 13)
+material_override = ExtResource("9_yaehf")
+mesh = SubResource("CylinderMesh_0cp0l")
+
+[node name="줄" type="MeshInstance3D" parent="앞쪽" unique_id=1992169707]
+transform = Transform3D(0.9702957, 0.2419219, 0, -0.2419219, 0.9702957, 0, 0, 0, 1, 13.25, -11.2, 13)
+material_override = ExtResource("9_yaehf")
+mesh = SubResource("BoxMesh_d2t1y")
