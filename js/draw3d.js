@@ -109,7 +109,7 @@ function init3D() {
   const wispL = new T.PointLight(0x66d6c6, 0, 180, 1.7);
   sc.add(wispL);
   const ghostL = GHOST.map((c) => {
-    const l = new T.PointLight(0x66d6c6, 0, 170, 1.6);
+    const l = new T.PointLight(0x66d6c6, 0, 115, 1.6);
     l.position.set(c, -190, 10);
     sc.add(l);
     return l;
@@ -719,6 +719,38 @@ function init3D() {
     return m;
   });
   const sledsM = [];
+  // 헛배 불빛이 닿는 자리: 등에서 바닥까지 옅은 쪽빛 빛기둥과 바닥의 빛 웅덩이. 너비가 곧 붙잡히는 너비다. 붙잡히는 동안 밝아진다
+  const mkPool = (r, ly, fy) => {
+    const g = new T.Group(),
+      h = Math.max(8, fy - ly),
+      mk = () => new T.MeshBasicMaterial({ color: 0x66d6c6, transparent: true, opacity: 0.1, depthWrite: false, side: T.DoubleSide }),
+      cm = mk(),
+      dm = mk();
+    const cone = new T.Mesh(new T.ConeGeometry(r, h, 20, 1, true), cm);
+    cone.position.y = -(ly + h / 2);
+    const disc = new T.Mesh(new T.CircleGeometry(r, 24).rotateX(-Math.PI / 2), dm);
+    disc.position.y = -fy + 0.7;
+    g.add(cone, disc);
+    g.scale.z = 0.42;
+    g.position.z = 10;
+    sc.add(g);
+    return { g, cm, dm };
+  };
+  const setPool = (q, x, on, t) => {
+    q.g.visible = on;
+    if (!on) return;
+    q.g.position.x = x;
+    q.cm.opacity = 0.09 + 0.26 * t;
+    q.dm.opacity = 0.2 + 0.45 * t;
+    q.cm.color.setHex(0x66d6c6).lerp(WHITE, t * 0.7);
+    q.dm.color.copy(q.cm.color);
+  };
+  const WHITE = new T.Color(0xffffff);
+  const floorUnder = (x, y) => {
+    let f = y + 70;
+    for (const st of statics) if (!st.hidden && x >= st.x && x < st.x + st.w && st.y > y + 10 && st.y < f) f = st.y;
+    return f;
+  };
   const hideLamp = add(new T.SphereGeometry(6.4, 8, 6), M.teal, 0, -182, 10, null, true),
     hideL = new T.PointLight(0x66d6c6, 0, 170, 1.6);
   sc.add(hideL);
@@ -1028,11 +1060,15 @@ function init3D() {
     fixSeg(k, 3, 10720, 96, 10716, 20, -150);
     fixSeg(k, 3, 11000, 90, 11004, 24, -150);
   }
+  // 헛배의 팔: 불빛 아래 머물면 아이 쪽으로 뻗어 온다(왜 쓰러지는지 보이게, 2026-12-09)
+  const ghostArm = GHOST.map(() => [seg(M.shell, 1.1), seg(M.shell, 1.1)]);
   const ghostM = GHOST.map((c) => {
     fixSeg(M.dark, 0.9, c, 150, c, 176, 10);
-    for (const i of [-1, 1]) fixSeg(M.shell, 1.1, c + i * 10, 151, c + i * 24, 208, 10);
     return add(new T.SphereGeometry(6.4, 8, 6), M.teal, c, -182, 10, null, true);
   });
+  const ghostPool = GHOST.map(() => mkPool(GHOST_R, 186, 250));
+  const stormPool = RM.storm.L.map((l) => mkPool(l.r, l.y + 4, floorUnder(l.x, l.y)));
+  const hidePool = mkPool(60, 186, 250);
   gbox(CLOTH.x, CLOTH.y, CLOTH.x2 - CLOTH.x, 3, 0, 26, M.white);
   for (let i = 0; i < 11; i++) {
     const b = mkBody();
@@ -1526,10 +1562,15 @@ function init3D() {
     });
     {
       const on = ghostLit();
-      for (const [m, pl, l] of stormLamps) {
+      const f = p.y + p.h,
+        ok = state === "play" && !p.dead;
+      stormLamps.forEach(([m, pl, l], i) => {
         m.material = on ? M.teal : M.tealOff;
         pl.intensity = on && Math.abs(tx - l.x) < 900 ? 2600 : 0;
-      }
+        const under = on && ok && Math.abs(p.x + 7 - l.x) < l.r && (l.up ? f < 200 : f > 200);
+        setPool(stormPool[i], l.x, on, under ? clamp(RM.storm.gt / 0.7, 0, 1) : 0);
+      });
+      setPool(hidePool, RM.hide.lx, true, ok && !p.hide && f > 200 && Math.abs(p.x + 7 - RM.hide.lx) < 60 ? clamp(RM.hide.gt / 0.5, 0, 1) : 0);
     }
     hideLamp.position.x = RM.hide.lx;
     hideL.position.set(RM.hide.lx, -190, 10);
@@ -1603,9 +1644,19 @@ function init3D() {
     debris.forEach((d, i) => (debM[i].position.y = -(d.y + 4.5)));
     debPost.position.y = -debris[1].y;
     const lit = ghostLit();
+    const alive3 = state === "play" && !p.dead;
     ghostM.forEach((m, i) => {
+      const c = GHOST[i],
+        under = lit && alive3 && p.y + p.h > 200 && Math.abs(p.x + 7 - c) < GHOST_R,
+        reach = under ? clamp(ghostT / 0.7, 0, 1) : 0;
       m.material = lit ? M.teal : M.tealOff;
-      ghostL[i].intensity = lit && Math.abs(tx - GHOST[i]) < 900 ? 2600 : 0;
+      ghostL[i].intensity = lit && Math.abs(tx - c) < 900 ? 2600 : 0;
+      setPool(ghostPool[i], c, lit, reach);
+      [-1, 1].forEach((k, j) => {
+        const ex = c + k * 24 + Math.sin(time * 1.3 + k + c) * 4,
+          ey = 208 + Math.sin(time + k) * 4;
+        setSeg(ghostArm[i][j], c + k * 10, 151, ex + (p.x + 7 - ex) * reach, ey + (p.y + 8 - ey) * reach, 10);
+      });
     });
     {
       const ph = wavePh(),

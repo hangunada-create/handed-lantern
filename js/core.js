@@ -530,6 +530,9 @@ function sfx(k) {
     tone(130, 1.6, "sine", 0.14, 0.5);
     tone(196, 1.6, "sine", 0.06, 0.5, 0.1);
     noiseBurst(0.5, 0.08);
+  } else if (k === "reach") {
+    tone(98, 0.7, "sine", 0.1, 0.5);
+    tone(147, 0.7, "sine", 0.04, 0.5, 0.05);
   } else if (k === "wave") {
     noiseBurst(1.6, 0.16);
   } else {

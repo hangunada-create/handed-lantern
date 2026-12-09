@@ -1068,6 +1068,7 @@ function roomsTick(dt) {
     if (alive && p.x > O9 - 80 && p.x < O9 + 840) {
       const lit = !p.hide && Math.abs(p.x + 7 - q.lx) < 60 && p.y + p.h > 200;
       if (lit) {
+        if (q.gt === 0) sfx("reach");
         q.gt += dt;
         if (q.gt > 0.5) {
           q.gt = 0;
@@ -1101,6 +1102,7 @@ function roomsTick(dt) {
       const f = p.y + p.h,
         lit = ghostLit() && q.L.some((l) => Math.abs(p.x + 7 - l.x) < l.r && (l.up ? f < 200 : f > 200));
       if (lit) {
+        if (q.gt === 0) sfx("reach");
         q.gt += dt;
         if (q.gt > 0.7) {
           q.gt = 0;
@@ -2136,6 +2138,7 @@ function ch345Tick(dt) {
   if (alive) {
     const lit = ghostLit() && p.y + p.h > 200 && GHOST.some((c) => Math.abs(p.x + 7 - c) < GHOST_R);
     if (lit) {
+      if (ghostT === 0) sfx("reach"); // 팔이 뻗어 오기 시작한다
       ghostT += dt;
       if (ghostT > 0.7) {
         ghostT = 0;
