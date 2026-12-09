@@ -1608,6 +1608,11 @@ function renderTail() {
   }
 }
 function render() {
+  if (typeof paintNow === "function" && paintNow()) {
+    paintRender();
+    renderTail();
+    return;
+  } // 1장은 그림판(js/paint.js)으로 그린다
   if (G3) {
     G3.draw();
     ctx.setTransform(1, 0, 0, 1, 0, 0);

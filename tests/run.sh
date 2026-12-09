@@ -1,7 +1,7 @@
 #!/bin/sh
 # 자동 회귀 테스트: 게임 코드를 뽑아 모든 테스트를 돌리고, "!!"(실패) 줄 수를 센다. 0이면 통과.
 cd "$(dirname "$0")"
-cat ../js/world.js ../js/rooms2.js ../js/core.js ../js/draw2d.js ../js/draw3d.js ../js/main.js > game.js
+cat ../js/world.js ../js/rooms2.js ../js/core.js ../js/draw2d.js ../js/paint.js ../js/draw3d.js ../js/main.js > game.js
 fail=0
 for t in route neg fin3 r2 r3 r4 rr rr2 rk arc st cue rule hint fuzz; do
   n=$(node $t.js 2>&1 | grep -c '!!')

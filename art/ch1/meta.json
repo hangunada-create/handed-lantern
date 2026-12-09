@@ -1,0 +1,206 @@
+{
+ "ground_top": {
+  "file": "ground_top.png",
+  "k": 3,
+  "w": 384,
+  "h": 72,
+  "lip": 4
+ },
+ "ground_body": {
+  "file": "ground_body.png",
+  "k": 3,
+  "w": 384,
+  "h": 384
+ },
+ "rock": {
+  "file": "rock.png",
+  "k": 3,
+  "w": 384,
+  "h": 384
+ },
+ "mud": {
+  "file": "mud.png",
+  "k": 3,
+  "w": 384,
+  "h": 90
+ },
+ "mud_deep": {
+  "file": "mud_deep.png",
+  "k": 3,
+  "w": 384,
+  "h": 90
+ },
+ "oysters": {
+  "file": "oysters.png",
+  "k": 3,
+  "w": 384,
+  "h": 36
+ },
+ "stake": {
+  "file": "stake.png",
+  "k": 3,
+  "w": 30,
+  "h": 300,
+  "foot": 70
+ },
+ "wardrobe": {
+  "file": "wardrobe.png",
+  "k": 3,
+  "w": 156,
+  "h": 228
+ },
+ "table": {
+  "file": "table.png",
+  "k": 3,
+  "w": 110,
+  "h": 50
+ },
+ "door": {
+  "file": "door.png",
+  "k": 3,
+  "w": 120,
+  "h": 228
+ },
+ "hills_dusk": {
+  "file": "hills_dusk.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 340,
+  "y0": 56
+ },
+ "flats_far_dusk": {
+  "file": "flats_far_dusk.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 100,
+  "y0": 226
+ },
+ "flats_mid_dusk": {
+  "file": "flats_mid_dusk.webp",
+  "k": 3,
+  "w": 3900,
+  "h": 120,
+  "y0": 260
+ },
+ "clouds_dusk": {
+  "file": "clouds_dusk.webp",
+  "k": 1,
+  "w": 2400,
+  "h": 220,
+  "y0": 0
+ },
+ "hills_night": {
+  "file": "hills_night.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 340,
+  "y0": 56
+ },
+ "flats_far_night": {
+  "file": "flats_far_night.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 100,
+  "y0": 226
+ },
+ "flats_mid_night": {
+  "file": "flats_mid_night.webp",
+  "k": 3,
+  "w": 3900,
+  "h": 120,
+  "y0": 260
+ },
+ "clouds_night": {
+  "file": "clouds_night.webp",
+  "k": 1,
+  "w": 2400,
+  "h": 220,
+  "y0": 0
+ },
+ "kid_torso": {
+  "file": "kid_torso.png",
+  "k": 8,
+  "w": 84,
+  "h": 84,
+  "px": 5.2,
+  "py": 9.8
+ },
+ "kid_thigh": {
+  "file": "kid_thigh.png",
+  "k": 8,
+  "w": 35,
+  "h": 56,
+  "px": 2.2,
+  "py": 0.8
+ },
+ "kid_shin": {
+  "file": "kid_shin.png",
+  "k": 8,
+  "w": 43,
+  "h": 60,
+  "px": 1.95,
+  "py": 0.4
+ },
+ "kid_uarm": {
+  "file": "kid_uarm.png",
+  "k": 8,
+  "w": 27,
+  "h": 49,
+  "px": 1.7,
+  "py": 0.9
+ },
+ "kid_farm": {
+  "file": "kid_farm.png",
+  "k": 8,
+  "w": 25,
+  "h": 49,
+  "px": 1.6,
+  "py": 0.6
+ },
+ "kid_head": {
+  "file": "kid_head.png",
+  "k": 8,
+  "w": 96,
+  "h": 96,
+  "px": 5.6,
+  "py": 10.8
+ },
+ "kid_tail": {
+  "file": "kid_tail.png",
+  "k": 8,
+  "w": 20,
+  "h": 40,
+  "px": 1.3,
+  "py": 0.3
+ },
+ "kid_mudcover": {
+  "file": "kid_mudcover.png",
+  "k": 4,
+  "w": 128,
+  "h": 40
+ },
+ "lantern": {
+  "file": "lantern.png",
+  "k": 8,
+  "w": 80,
+  "h": 128,
+  "px": 5,
+  "py": 0.2
+ },
+ "bird_up": {
+  "file": "bird_up.png",
+  "k": 8,
+  "w": 128,
+  "h": 96,
+  "px": 8,
+  "py": 6
+ },
+ "bird_dn": {
+  "file": "bird_dn.png",
+  "k": 8,
+  "w": 128,
+  "h": 96,
+  "px": 8,
+  "py": 6
+ }
+}
