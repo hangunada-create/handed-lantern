@@ -469,6 +469,51 @@ def kid():
     save(img, "kid_mudcover.png", CK // 2)
 
 
+def adult():
+    """어른(4장부터): 수건 없이 짧은 머리, 검은 장화, 짙은 작업 바지. 저고리와 팔은 아이 것을 그대로 쓴다."""
+    seed(91)
+    skin = "#d9a27e"
+
+    def save_part(img, name, px, py):
+        save(img, f"ad_{name}.png", CK, px=px, py=py)
+
+    # 바지
+    W, H = int(4.4 * CK), int(7.0 * CK)
+    m = poly_mask(W, H, [(x * CK, y * CK) for x, y in [(0.3, 0.2), (4.1, 0.2), (3.9, 6.8), (0.6, 6.8)]])
+    rgb = (np.zeros((H, W, 3)) + hexc("#3a3a40")) * (1 + 0.4 * shade_mask(m, (-0.5, -0.85), 5)[..., None]) * (1 - 0.55 * edge_dark(m, 1.6)[..., None])
+    save_part(to_img(rgb, m), "thigh", 2.2, 0.8)
+    # 검은 장화: 무릎까지 오는 고무 장화, 윗단이 조금 벌어졌다
+    W, H = int(5.6 * CK), int(7.8 * CK)
+    m = poly_mask(W, H, [(x * CK, y * CK) for x, y in [(0.3, 0.0), (3.7, 0.0), (3.4, 5.6), (5.4, 6.2), (5.4, 7.6), (0.6, 7.6), (0.7, 5.4)]])
+    rgb = (np.zeros((H, W, 3)) + hexc("#16171a")) * (1 + 0.9 * shade_mask(m, (-0.6, -0.8), 3)[..., None])
+    img = to_img(rgb, m)
+    d = ImageDraw.Draw(img, "RGBA")
+    d.line([(0.4 * CK, 0.6 * CK), (3.6 * CK, 0.6 * CK)], fill=(70, 72, 78, 255), width=2)
+    d.line([(1.0 * CK, 1.5 * CK), (1.2 * CK, 5.0 * CK)], fill=(110, 116, 124, 120), width=2)  # 고무의 번들거림
+    d.line([(0.6 * CK, 7.3 * CK), (5.3 * CK, 7.3 * CK)], fill=(40, 40, 44, 255), width=3)
+    save_part(img, "shin", 1.95, 0.4)
+    # 머리: 짧은 검은 머리, 조금 길어진 얼굴과 굵은 턱, 수건 없음
+    W, H = 12 * CK, 12 * CK
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    face = ellipse_mask(W, H, (2.2 * CK, 1.8 * CK, 10.4 * CK, 11.4 * CK))
+    rgb = np.zeros((H, W, 3)) + hexc(skin)
+    rgb = rgb * (1 + 0.35 * shade_mask(face, (-0.3, -0.9), 7)[..., None]) * (1 - 0.5 * edge_dark(face, 1.6)[..., None])
+    img = Image.alpha_composite(img, to_img(rgb, face))
+    hair = poly_mask(W, H, [(1.8 * CK, 6.6 * CK), (2.0 * CK, 3.0 * CK), (4.6 * CK, 1.4 * CK), (8.4 * CK, 1.4 * CK), (10.4 * CK, 3.2 * CK), (9.6 * CK, 4.0 * CK), (6.4 * CK, 3.6 * CK), (5.2 * CK, 6.0 * CK), (4.0 * CK, 9.0 * CK), (2.4 * CK, 9.2 * CK)])
+    himg = to_img(np.zeros((H, W, 3)) + hexc("#151216"), hair)
+    strokes(himg, 30, 12, 1.0, lambda x, y: hexc("#3a3440"), angle=-0.4, angle_jit=0.3, mask=hair, wrapx=False, alpha=(0.2, 0.4))
+    img = Image.alpha_composite(img, himg)
+    d = ImageDraw.Draw(img, "RGBA")
+    d.ellipse([4.3 * CK, 6.2 * CK, 5.6 * CK, 7.9 * CK], fill=(200, 146, 112, 255), outline=(130, 88, 66, 255))
+    d.line([(7.6 * CK, 5.4 * CK), (9.0 * CK, 5.2 * CK)], fill=(30, 22, 22, 230), width=2)  # 짙은 눈썹
+    d.ellipse([7.9 * CK, 6.2 * CK, 8.7 * CK, 7.2 * CK], fill=(28, 20, 22, 255))
+    d.polygon([(10.2 * CK, 6.8 * CK), (10.9 * CK, 8.0 * CK), (10.1 * CK, 8.3 * CK)], fill=tuple(int(v * 255) for v in hexc(skin) * 0.9) + (255,))
+    d.line([(9.0 * CK, 9.6 * CK), (9.9 * CK, 9.5 * CK)], fill=(110, 56, 50, 220), width=2)
+    beard = ellipse_mask(W, H, (6.2 * CK, 8.6 * CK, 10.4 * CK, 11.4 * CK)) * face
+    img = Image.alpha_composite(img, to_img(np.zeros((H, W, 3)) + hexc("#3a2c2a"), beard * 0.35))
+    save(img, "ad_head.png", CK, px=5.6, py=10.8)
+
+
 def lantern():
     seed(71)
     K = CK
@@ -532,6 +577,7 @@ if __name__ == "__main__":
         flats(tod, "flats_mid", 1300, 40, 3, 260, 1)
         clouds(tod)
     kid()
+    adult()
     lantern()
     bird()
     with open(os.path.join(OUT, "meta.json"), "w") as f:

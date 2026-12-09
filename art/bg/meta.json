@@ -1,0 +1,107 @@
+{
+ "clouds_port": {
+  "file": "clouds_port.webp",
+  "k": 1,
+  "w": 2400,
+  "h": 220,
+  "y0": 0
+ },
+ "clouds_tide": {
+  "file": "clouds_tide.webp",
+  "k": 1,
+  "w": 2400,
+  "h": 220,
+  "y0": 0
+ },
+ "clouds_storm": {
+  "file": "clouds_storm.webp",
+  "k": 1,
+  "w": 2400,
+  "h": 220,
+  "y0": 0
+ },
+ "clouds_seanight": {
+  "file": "clouds_seanight.webp",
+  "k": 1,
+  "w": 2400,
+  "h": 220,
+  "y0": 0
+ },
+ "clouds_dawn": {
+  "file": "clouds_dawn.webp",
+  "k": 1,
+  "w": 2400,
+  "h": 220,
+  "y0": 0
+ },
+ "far_port": {
+  "file": "far_port.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 340,
+  "y0": 56
+ },
+ "far_tide": {
+  "file": "far_tide.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 340,
+  "y0": 56
+ },
+ "far_storm": {
+  "file": "far_storm.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 340,
+  "y0": 56
+ },
+ "far_seanight": {
+  "file": "far_seanight.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 340,
+  "y0": 56
+ },
+ "far_dawn": {
+  "file": "far_dawn.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 340,
+  "y0": 56
+ },
+ "sea_port": {
+  "file": "sea_port.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 160,
+  "y0": 226
+ },
+ "sea_tide": {
+  "file": "sea_tide.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 160,
+  "y0": 226
+ },
+ "sea_storm": {
+  "file": "sea_storm.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 160,
+  "y0": 226
+ },
+ "sea_seanight": {
+  "file": "sea_seanight.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 160,
+  "y0": 226
+ },
+ "sea_dawn": {
+  "file": "sea_dawn.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 160,
+  "y0": 226
+ }
+}

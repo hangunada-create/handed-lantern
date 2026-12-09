@@ -2,9 +2,10 @@
 // 건네받은 등불 — 1장 그림판 (2026-12-09)
 // art/ch1/의 그림(파이썬으로 만든 에셋)을 겹쳐 그린다. 놀이 계산은 그대로이고, 1장 본길을 비출 때만 이 그림판을 쓴다.
 // 주소 끝에 ?old 를 붙이면 예전 그림(3D)으로 본다.
-const PAINT = { on: typeof location !== "undefined" && /[?&]paint\b/.test(location.search), ready: false, img: {}, meta: null, pat: {}, pose: null, hand: null };
+let PCX = null; // 그림을 그릴 종이(없으면 화면). 3D는 자기 종이에 아이를 그려 판으로 세운다
+const PAINT = { set: "kid_", on: typeof location !== "undefined" && /[?&]paint\b/.test(location.search), ready: false, img: {}, meta: null, pat: {}, pose: null, hand: null };
 (function loadPaint() {
-  if (typeof Image === "undefined" || !PAINT.on) return; // 2D 그림판은 ?paint 로만 연다(3D가 기본)
+  if (typeof Image === "undefined" || /[?&](flat|2d)\b/.test(location.search)) return; // 아이 그림은 3D에서도 쓴다. 2D 그림판으로 그리는 것은 ?paint 로만
   const v = ((document.currentScript && document.currentScript.src.match(/\?v=([^&]+)/)) || [])[1] || "0";
   fetch("art/ch1/meta.json?v=" + v)
     .then((r) => r.json())
@@ -29,13 +30,14 @@ function paintNow() {
 const PK = (k) => PAINT.meta[k];
 // 그림 한 장을 세계 좌표(단위)로: 기준점 px,py를 (x,y)에 둔다
 function spr(k, x, y, rot, sx, sy) {
+  const g = PCX || ctx;
   const m = PK(k);
-  ctx.save();
-  ctx.translate(x, y);
-  if (rot) ctx.rotate(rot);
-  if (sx || sy) ctx.scale(sx || 1, sy || sx || 1);
-  ctx.drawImage(PAINT.img[k], -(m.px || 0), -(m.py || 0), m.w / m.k, m.h / m.k);
-  ctx.restore();
+  g.save();
+  g.translate(x, y);
+  if (rot) g.rotate(rot);
+  if (sx || sy) g.scale(sx || 1, sy || sx || 1);
+  g.drawImage(PAINT.img[k], -(m.px || 0), -(m.py || 0), m.w / m.k, m.h / m.k);
+  g.restore();
 }
 // 이어지는 무늬(패턴): 세계 좌표에 붙는다
 function pat(k) {
@@ -139,8 +141,10 @@ function kidPose() {
   P.land = p.land > 0 ? p.land / 0.14 : 0;
   return P;
 }
+const KP = (n) => (PAINT.img[PAINT.set + n] ? PAINT.set : "kid_") + n;
 // 아이 그리기: 발 한가운데를 원점으로, 오른쪽을 본다
 function drawKidRig(P, hold) {
+  const g = PCX || ctx;
   const hip = [0, -13 + (P.land || 0) * 1.4],
     L = P.lean;
   const shoulder = [hip[0] + rot2(0.4, -8.3, L)[0], hip[1] + rot2(0.4, -8.3, L)[1]],
@@ -149,18 +153,18 @@ function drawKidRig(P, hold) {
     const hx = hip[0] + dx,
       kx = hx + rot2(0, 6.0, th)[0],
       ky = hip[1] + rot2(0, 6.0, th)[1];
-    if (back) ctx.filter = "brightness(0.72)";
-    spr("kid_thigh", hx, hip[1], th);
-    spr("kid_shin", kx, ky, shn);
-    ctx.filter = "none";
+    if (back) g.filter = "brightness(0.72)";
+    spr(KP("thigh"), hx, hip[1], th);
+    spr(KP("shin"), kx, ky, shn);
+    g.filter = "none";
   };
   const arm = (ua, fa, back) => {
     const ex = shoulder[0] + rot2(0, 5.1, ua)[0],
       ey = shoulder[1] + rot2(0, 5.1, ua)[1];
-    if (back) ctx.filter = "brightness(0.72)";
+    if (back) g.filter = "brightness(0.72)";
     spr("kid_uarm", shoulder[0], shoulder[1], ua);
     spr("kid_farm", ex, ey, fa);
-    ctx.filter = "none";
+    g.filter = "none";
     return [ex + rot2(0, 4.8, fa)[0], ey + rot2(0, 4.8, fa)[1]];
   };
   arm(P.uaB + L, P.faB + L, true);
@@ -169,33 +173,35 @@ function drawKidRig(P, hold) {
   leg(0.7, P.thF, P.shF, false);
   const ha = L * 0.6 + P.head,
     tp = [neck[0] + rot2(-4.1, -5.7, ha)[0], neck[1] + rot2(-4.1, -5.7, ha)[1]];
-  spr("kid_tail", tp[0], tp[1], P.tail);
-  spr("kid_head", neck[0], neck[1], ha);
+  if (PAINT.set === "kid_") spr("kid_tail", tp[0], tp[1], P.tail);
+  spr(KP("head"), neck[0], neck[1], ha);
   return arm(P.uaF + L, P.faF + L, false);
 }
 function drawKidAt(x, y, face, P, sc) {
-  ctx.save();
-  ctx.translate(x, y);
+  const g = PCX || ctx;
+  g.save();
+  g.translate(x, y);
   const q = (P.land || 0) * 0.08;
-  ctx.scale(face * sc * (1 + q), sc * (1 - q));
+  g.scale(face * sc * (1 + q), sc * (1 - q));
   const hand = drawKidRig(P);
-  ctx.restore();
+  g.restore();
   return [x + hand[0] * face * sc, y + hand[1] * sc];
 }
 const LYING = { lean: 0, thF: -0.15, thB: 0.1, shF: 0, shB: 0.25, uaF: -2.6, faF: -2.8, uaB: -2.2, faB: -2.4, head: 0.25, tail: 1.2, land: 0 };
 function drawLyingKid(o) {
+  const g = PCX || ctx;
   const f = o.face || 1,
     cx = o.x + 14,
     cy = o.y + 5;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(f, 1);
-  ctx.rotate(Math.PI / 2);
-  ctx.translate(0, 13);
-  ctx.filter = "brightness(0.8) saturate(0.7)";
+  g.save();
+  g.translate(cx, cy);
+  g.scale(f, 1);
+  g.rotate(Math.PI / 2);
+  g.translate(0, 13);
+  g.filter = "brightness(0.8) saturate(0.7)";
   drawKidRig(LYING);
-  ctx.filter = "none";
-  ctx.restore();
+  g.filter = "none";
+  g.restore();
 }
 function drawLanternSpr(x, y, swing) {
   const m = PK("lantern"),

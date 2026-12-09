@@ -494,11 +494,11 @@ function init3D() {
     }
     for (let x = 1500; x < 4520; x += 280) add(new T.BoxGeometry(14, 160, 14), M.steel, x, -228, -2400, null, true);
   }
-  const farCh1 = sc.children.slice(farN0); // 1장의 먼 산과 다리: 그림 배경이 있으면 숨긴다
   for (let x = 5200; x < 15500; x += 900 + r() * 1400) {
     const h = 90 + r() * 150;
     add(jit(new T.ConeGeometry(260 + r() * 240, h, 6, 1), 18), M.far, x, -270 + h / 2 - 10, -2800 - r() * 900, null, true);
   }
+  const farCh1 = sc.children.slice(farN0); // 먼 산과 다리(세모와 상자): 그림 배경이 있으면 숨긴다
   // 먼 갯등과 그 위를 걷는 다른 아이들
   add(new T.BoxGeometry(1640, 8, 90), M.ground, 3970, -299, -800, null, true);
   const farKids = FARKIDS.map(() => {
@@ -1038,6 +1038,121 @@ function init3D() {
     fixSeg(M.wood, 3, n.x - 6, n.y - 8, n.x + n.w + 8, n.y - 8, 61);
   } // 덕장 그물은 바위 앞면 모서리에 걸려 있다(바위에 가려지지 않게)
   let heroZ = 0;
+  // 파이썬으로 그린 아이(js/paint.js의 조각 그림)를 3D 안에 판으로 세운다. 그림을 못 불러오면 3D 아이 그대로
+  const KS = { c: document.createElement("canvas"), lie: {} };
+  {
+    KS.c.width = KS.c.height = 384; // 48단위 × 8px. 발은 (24, 40)
+    KS.x = KS.c.getContext("2d");
+    KS.tex = new T.CanvasTexture(KS.c);
+    KS.tex.colorSpace = T.SRGBColorSpace;
+    const sm = (tex) =>
+      new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, color: 0xb4b4b4, emissive: 0xffffff, emissiveIntensity: 0.26, transparent: true, alphaTest: 0.35, side: T.DoubleSide, roughness: 1, metalness: 0 });
+    const dm = (tex) => new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tex, alphaTest: 0.5 });
+    KS.sm = sm;
+    KS.dm = dm;
+    KS.mesh = new T.Mesh(new T.PlaneGeometry(48, 48), sm(KS.tex));
+    KS.mesh.customDepthMaterial = dm(KS.tex);
+    KS.mesh.castShadow = true;
+    KS.mesh.visible = false;
+    sc.add(KS.mesh);
+  }
+  const kidReady = () => typeof PAINT !== "undefined" && PAINT.ready && PAINT.img.ad_head && !/[?&]box\b/.test(location.search);
+  // 3D 아이가 하던 몸짓(오르기·매달리기·당기기·붙잡기)을 그림 아이의 관절로 옮긴다
+  function kidPose3() {
+    const P = kidPose(),
+      Q = Object.assign({}, P),
+      a = Math.sin(p.walkT * 9),
+      both = p.hang || (p.climb && p.climb2);
+    if (both) {
+      Q.uaF = -3.0 + a * 0.25;
+      Q.faF = Q.uaF;
+      Q.uaB = -3.0 - a * 0.25;
+      Q.faB = Q.uaB;
+      Q.thF = -0.35 - a * 0.3;
+      Q.thB = 0.15 + a * 0.3;
+      Q.shF = Q.thF + 0.5;
+      Q.shB = Q.thB + 0.5;
+      Q.lean = 0;
+    } else if (p.climb) {
+      Q.uaB = -2.9 + a * 0.3;
+      Q.faB = Q.uaB - 0.1;
+      Q.thF = -0.45 - 0.5 * Math.max(0, a);
+      Q.thB = -0.45 - 0.5 * Math.max(0, -a);
+      Q.shF = Q.thF + 1.0;
+      Q.shB = Q.thB + 1.0;
+      Q.lean = 0;
+    } else if (p.ropePull || p.wheel) {
+      Q.uaF = -1.45 + a * 0.35;
+      Q.faF = Q.uaF - 0.15;
+      Q.uaB = -1.45 - a * 0.35;
+      Q.faB = Q.uaB - 0.15;
+      Q.lean = -0.22 + a * 0.06;
+      Q.thF = -0.35;
+      Q.thB = 0.3;
+      Q.shF = -0.1;
+      Q.shB = 0.35;
+    } else if (p.held && p.onGround) {
+      const want = inp("right") - inp("left"),
+        push = want === p.face,
+        pull = want === -p.face,
+        low = p.held.type === "body";
+      Q.uaB = low ? -0.9 : -1.35;
+      Q.faB = Q.uaB - 0.1;
+      if (!lantern.held) {
+        Q.uaF = Q.uaB + 0.1;
+        Q.faF = Q.faB;
+      } else Q.uaF = Q.faF = 0.5;
+      Q.lean = push ? 0.32 : pull ? -0.26 : low ? 0.2 : 0.05;
+    } else if (p.brace) {
+      Q.uaB = -1.3;
+      Q.faB = -1.4;
+      Q.lean = -0.12;
+    }
+    return Q;
+  }
+  function drawKidSprite() {
+    const g = KS.x;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, 384, 384);
+    g.setTransform(8, 0, 0, 8, 24 * 8, 40 * 8);
+    const q = (p.land > 0 ? p.land / 0.14 : 0) * 0.08;
+    g.scale(1 + q, 1 - q);
+    PCX = g;
+    PAINT.set = AGE >= 2 ? "ad_" : "kid_";
+    try {
+      drawKidRig(kidPose3());
+    } finally {
+      PCX = null;
+      PAINT.set = "kid_";
+    }
+    KS.tex.needsUpdate = true;
+  }
+  // 쓰러진 몸: 누운 아이(어른) 그림 한 장을 만들어 두고 몸마다 판으로 세운다
+  function lieTex(adult) {
+    const key = adult ? "ad" : "kid";
+    if (!KS.lie[key]) {
+      const c = document.createElement("canvas");
+      c.width = 320;
+      c.height = 192;
+      const g = c.getContext("2d");
+      g.setTransform(8, 0, 0, 8, 20 * 8, 12 * 8);
+      g.rotate(Math.PI / 2);
+      g.translate(0, 13);
+      g.filter = "brightness(0.8) saturate(0.7)";
+      PCX = g;
+      PAINT.set = adult ? "ad_" : "kid_";
+      try {
+        drawKidRig(LYING);
+      } finally {
+        PCX = null;
+        PAINT.set = "kid_";
+      }
+      const t = new T.CanvasTexture(c);
+      t.colorSpace = T.SRGBColorSpace;
+      KS.lie[key] = { m: KS.sm(t), d: KS.dm(t) };
+    }
+    return KS.lie[key];
+  }
   gbox(5236, 178, 44, 17, -40, 4, M.cabin);
   fixSeg(M.wood, 2, 5240, 210, 5240, 194, -40);
   fixSeg(M.wood, 2, 5276, 210, 5276, 194, -40);
@@ -1228,29 +1343,132 @@ function init3D() {
     c.style.width = W + "px";
     c.style.height = H + "px";
   }
-  // 1장 먼 배경: 파이썬으로 그린 하늘·구름·유달산·먼 갯벌을 3D 뒤의 배경 그림으로 깐다(?flat 이면 쓰지 않는다)
-  const BK = { img: {}, n: 0, ready: false, c: null, x: null, tex: null, f: 0 };
+  // 먼 배경: 파이썬으로 그린 하늘·구름·먼 풍경·바다를 3D 뒤의 배경 그림으로 깐다(?flat 이면 쓰지 않는다)
+  // 1장은 art/ch1(해 질 녘과 밤 두 벌), 2~5장과 꿈의 방은 art/bg(make_bg.py)
+  const BK = { img: {}, meta: {}, n: 0, need: 0, ready: false, c: null, x: null, tex: null };
   if (!/[?&]flat\b/.test(location.search) && typeof Image !== "undefined") {
     const sv = (document.querySelector('script[src*="draw3d.js"]') || {}).src || "",
       v = (sv.match(/\?v=([^&]+)/) || [])[1] || "0";
-    fetch("art/ch1/meta.json?v=" + v)
-      .then((q) => q.json())
-      .then((m) => {
-        BK.meta = m;
-        const ks = ["clouds", "hills", "flats_far", "flats_mid"].flatMap((k) => [k + "_dusk", k + "_night"]);
-        for (const k of ks) {
-          const im = new Image();
-          im.onload = () => {
-            if (++BK.n === ks.length) BK.ready = true;
-          };
-          im.src = "art/ch1/" + m[k].file + "?v=" + v;
-          BK.img[k] = im;
-        }
-      })
+    const load = (dir, keys) =>
+      fetch(dir + "meta.json?v=" + v)
+        .then((q) => q.json())
+        .then((m) =>
+          Promise.all(
+            keys(m).map(
+              (k) =>
+                new Promise((ok) => {
+                  const im = new Image();
+                  im.onload = ok;
+                  im.onerror = ok;
+                  im.src = dir + m[k].file + "?v=" + v;
+                  BK.img[k] = im;
+                  BK.meta[k] = m[k];
+                }),
+            ),
+          ),
+        );
+    Promise.all([
+      load("art/ch1/", () => ["clouds", "hills", "flats_far", "flats_mid"].flatMap((k) => [k + "_dusk", k + "_night"])),
+      load("art/bg/", (m) => Object.keys(m)),
+    ])
+      .then(() => (BK.ready = true))
       .catch(() => {});
   }
+  // 장면: 하늘 빛깔(위·가운데·지평선), 겹(그림 이름, 따라오는 빠르기), 안개 빛, 해·달·별
+  const SCN = {
+    ch1: { layers: [["clouds", 0.04], ["hills", 0.1], ["flats_far", 0.25], ["flats_mid", 0.5]], two: true },
+    port: { sky: ["#04070e", "#0b1322", "#22304a"], fog: "#1a2438", ground: "#0c1422", moon: 0.8, stars: 0.6, layers: [["clouds_port", 0.04], ["far_port", 0.1], ["sea_port", 0.25]] },
+    tide: { sky: ["#050a14", "#0f1f38", "#2e4868"], fog: "#1c2e48", ground: "#0c1a2a", moon: 1, stars: 1, layers: [["clouds_tide", 0.04], ["far_tide", 0.1], ["sea_tide", 0.25]] },
+    storm: { sky: ["#05080a", "#0d161a", "#25363c"], fog: "#1c2a30", ground: "#08141a", moon: 0, stars: 0, layers: [["clouds_storm", 0.06], ["far_storm", 0.14], ["sea_storm", 0.3]] },
+    seanight: { sky: ["#050912", "#111b32", "#2c3a58"], fog: "#1c2840", ground: "#0a1424", moon: 0.7, stars: 0.8, layers: [["clouds_seanight", 0.04], ["far_seanight", 0.1], ["sea_seanight", 0.25]] },
+    dawn: { sky: ["#3c4270", "#c68c8c", "#ffd6a2"], fog: "#c89a88", ground: "#3a4a66", sun: 1, layers: [["clouds_dawn", 0.04], ["far_dawn", 0.1], ["sea_dawn", 0.25]] },
+  };
+  // 본길의 어디(x)가 어느 장면인지. 꿈의 방은 그 방으로 들어간 본길 자리로 정한다
+  const sceneAtX = (x) => (x < 4500 ? "ch1" : x < 7700 ? "port" : x < 9500 ? "tide" : x < 11750 ? "storm" : "seanight");
+  const roomMain = (x) => {
+    const r = typeof roomAt === "function" ? roomAt(x) : null;
+    if (!r) return null;
+    const h = r.kit ? r.head : r;
+    if (h._mx == null) {
+      const d = DOORS.find((q) => q.entry && Math.abs(q.bx - h.inX) < 1);
+      h._mx = d ? d.ax : 6000;
+    }
+    return h._mx;
+  };
   const hzV = new T.Vector3();
-  function drawBack(cx, nk) {
+  function drawScene(g, S, cx, nk, al, hz, ys, k, cw, chh) {
+    const Y = (y) => hz + (y - HZ) * ys;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = al;
+    const sky = S.sky || [mixHex("#1b2342", "#03050b", nk), mixHex("#6d4a6a", "#0b1426", nk), mixHex("#ee9563", "#1d2b44", nk)];
+    const sk = g.createLinearGradient(0, 0, 0, hz * k);
+    sk.addColorStop(0, S.sky ? sky[0] : sky[0]);
+    sk.addColorStop(0.55, sky[1]);
+    sk.addColorStop(1, sky[2]);
+    g.fillStyle = sk;
+    g.fillRect(0, 0, cw, chh);
+    g.fillStyle = S.ground || mixHex("#4a3e3a", "#111722", nk);
+    g.fillRect(0, hz * k, cw, chh);
+    g.setTransform(k, 0, 0, k, 0, 0);
+    const sunK = S.two ? (nk < 0.7 ? 1 - nk : 0) : S.sun || 0;
+    if (sunK > 0) {
+      const sx = VW * (S.two ? 0.22 : 0.7) - cx * 0.02,
+        sy = S.two ? hz - 18 * ys + nk * 40 * ys : hz - 14 * ys,
+        gl = g.createRadialGradient(sx, sy, 0, sx, sy, 160);
+      gl.addColorStop(0, "rgba(255,214,150," + 0.85 * sunK * al + ")");
+      gl.addColorStop(0.15, "rgba(255,170,110," + 0.45 * sunK * al + ")");
+      gl.addColorStop(1, "rgba(255,140,100,0)");
+      g.globalAlpha = 1;
+      g.fillStyle = gl;
+      g.fillRect(sx - 160, sy - 160, 320, 320);
+      g.fillStyle = "rgba(255,236,200," + Math.min(1, sunK * 1.4) * al + ")";
+      g.beginPath();
+      g.arc(sx, sy, 11, 0, Math.PI * 2);
+      g.fill();
+    }
+    const night = S.two ? clamp((nk - 0.3) / 0.4, 0, 1) : 1;
+    if (night * (S.two ? 1 : S.stars || 0) > 0) {
+      const a = night * (S.two ? 1 : S.stars) * al;
+      for (let i = 0; i < 70; i++) {
+        const sx = (((i * 131) % 997) / 997) * (VW + 200) - ((cx * 0.01) % 200),
+          sy = ((i * 53) % 181) * (hz / 200) + 4;
+        g.fillStyle = "rgba(230,236,255," + a * (0.3 + 0.5 * Math.abs(Math.sin(time * 0.7 + i))) + ")";
+        g.fillRect(sx, sy, 0.9, 0.9);
+      }
+    }
+    const mk = (S.two ? night : S.moon || 0) * al;
+    if (mk > 0) {
+      const mx = VW * 0.78 - ((cx * 0.015) % (VW * 0.5)),
+        my = hz * 0.35;
+      const mg = g.createRadialGradient(mx, my, 0, mx, my, 70);
+      mg.addColorStop(0, "rgba(220,230,255," + 0.35 * mk + ")");
+      mg.addColorStop(1, "rgba(220,230,255,0)");
+      g.globalAlpha = 1;
+      g.fillStyle = mg;
+      g.fillRect(mx - 70, my - 70, 140, 140);
+      g.fillStyle = "rgba(244,240,226," + mk + ")";
+      g.beginPath();
+      g.arc(mx, my, 9, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (const [name, par] of S.layers) {
+      const tods = S.two ? [["_dusk", 1], ["_night", nk]] : [["", 1]],
+        a = BK.meta[name + tods[0][0]];
+      if (!a) continue;
+      const wU = a.w / a.k,
+        hU = a.h / a.k,
+        off = cx * par;
+      for (let x = Math.floor(off / wU) * wU; x < off + VW + 2; x += wU)
+        for (const [tod, w] of tods)
+          if (w > 0.01) {
+            g.globalAlpha = w * al;
+            g.drawImage(BK.img[name + tod], x - off, Y(a.y0), wU + 0.5, hU * ys);
+          }
+    }
+    g.globalAlpha = 1;
+  }
+  // 그날 밤의 장면들을 섞어 배경 그림 한 장을 만든다. 안개 빛을 돌려준다
+  function drawBack(cx, tx, nk, flash) {
     const cw = 1024,
       chh = Math.round((cw * WH) / VW);
     if (!BK.c || BK.c.height !== chh) {
@@ -1267,76 +1485,35 @@ function init3D() {
     // 3D의 지평선이 화면 어디에 오는지 재서, 그림의 지평선(HZ)을 거기에 맞춘다
     hzV.set(cam.position.x, -300, -40000).project(cam);
     const hz = ((1 - hzV.y) / 2) * WH,
-      ys = clamp((hz - 26) / (HZ - 96), 0.5, 1),
-      Y = (y) => hz + (y - HZ) * ys;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalAlpha = 1;
-    const sk = g.createLinearGradient(0, 0, 0, hz * k);
-    sk.addColorStop(0, mixHex("#1b2342", "#03050b", nk));
-    sk.addColorStop(0.55, mixHex("#6d4a6a", "#0b1426", nk));
-    sk.addColorStop(1, mixHex("#ee9563", "#1d2b44", nk));
-    g.fillStyle = sk;
-    g.fillRect(0, 0, cw, chh);
-    g.fillStyle = mixHex("#4a3e3a", "#111722", nk);
-    g.fillRect(0, hz * k, cw, chh);
-    g.setTransform(k, 0, 0, k, 0, 0);
-    if (nk < 0.7) {
-      const sx = VW * 0.22 - cx * 0.02,
-        sy = hz - 18 * ys + nk * 40 * ys,
-        gl = g.createRadialGradient(sx, sy, 0, sx, sy, 160);
-      gl.addColorStop(0, "rgba(255,214,150," + 0.85 * (1 - nk) + ")");
-      gl.addColorStop(0.15, "rgba(255,170,110," + 0.45 * (1 - nk) + ")");
-      gl.addColorStop(1, "rgba(255,140,100,0)");
-      g.fillStyle = gl;
-      g.fillRect(sx - 160, sy - 160, 320, 320);
-      g.fillStyle = "rgba(255,236,200," + (1 - nk * 1.4) + ")";
-      g.beginPath();
-      g.arc(sx, sy, 11, 0, Math.PI * 2);
-      g.fill();
-    }
-    if (nk > 0.3) {
-      const a = clamp((nk - 0.3) / 0.4, 0, 1);
-      for (let i = 0; i < 70; i++) {
-        const sx = (((i * 131) % 997) / 997) * (VW + 200) - ((cx * 0.01) % 200),
-          sy = ((i * 53) % 181) * (hz / 200) + 4;
-        g.fillStyle = "rgba(230,236,255," + a * (0.3 + 0.5 * Math.abs(Math.sin(time * 0.7 + i))) + ")";
-        g.fillRect(sx, sy, 0.9, 0.9);
+      ys = clamp((hz - 26) / (HZ - 96), 0.5, 1);
+    const mx = tx > 13500 ? roomMain(tx) : tx,
+      x = mx == null ? 6000 : mx,
+      list = [];
+    // 장면 경계 ±150에서 서서히 바뀐다
+    const A = sceneAtX(x);
+    list.push([A, 1]);
+    for (const b of [4500, 7700, 9500, 11750]) {
+      const d = x - b;
+      if (Math.abs(d) < 150) {
+        const B = sceneAtX(d < 0 ? b + 1 : b - 1);
+        list.push([B, (150 - Math.abs(d)) / 300]);
       }
-      const mx = VW * 0.78 - cx * 0.015,
-        my = hz * 0.35;
-      const mg = g.createRadialGradient(mx, my, 0, mx, my, 70);
-      mg.addColorStop(0, "rgba(220,230,255," + 0.35 * a + ")");
-      mg.addColorStop(1, "rgba(220,230,255,0)");
-      g.fillStyle = mg;
-      g.fillRect(mx - 70, my - 70, 140, 140);
-      g.fillStyle = "rgba(244,240,226," + a + ")";
-      g.beginPath();
-      g.arc(mx, my, 9, 0, Math.PI * 2);
-      g.fill();
     }
-    for (const [name, par] of [
-      ["clouds", 0.04],
-      ["hills", 0.1],
-      ["flats_far", 0.25],
-      ["flats_mid", 0.5],
-    ]) {
-      const a = BK.meta[name + "_dusk"],
-        wU = a.w / a.k,
-        hU = a.h / a.k,
-        off = cx * par;
-      for (let x = Math.floor(off / wU) * wU; x < off + VW + 2; x += wU)
-        for (const [tod, al] of [
-          ["dusk", 1],
-          ["night", nk],
-        ])
-          if (al > 0.01) {
-            g.globalAlpha = al;
-            g.drawImage(BK.img[name + "_" + tod], x - off, Y(a.y0), wU + 0.5, hU * ys);
-          }
+    if (dawn > 0) list.push(["dawn", dawn]);
+    const knk = mx == null || mx >= 4500 ? 1 : tx > 13500 ? clamp((mx - 800) / 1900, 0, 1) : nk;
+    let fog = null;
+    for (const [n, al] of list) {
+      drawScene(g, SCN[n], cx, knk, al, hz, ys, k, cw, chh);
+      const f = new T.Color(SCN[n].fog || mixHex("#8c6a68", "#141c2a", knk));
+      fog = fog ? fog.lerp(f, al) : f;
     }
-    g.globalAlpha = 1;
+    if (flash > 0) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = "rgba(220,232,240," + 0.5 * flash + ")";
+      g.fillRect(0, 0, cw, chh);
+    }
     BK.tex.needsUpdate = true;
-    return mixHex("#ee9563", "#1d2b44", nk);
+    return { fog, scene: A, nk: knk };
   }
   function draw() {
     const sx = shake > 0 ? (Math.random() - 0.5) * shake * 8 : 0,
@@ -1356,19 +1533,20 @@ function init3D() {
     sc.background = bg;
     sc.fog.color.copy(bg);
     sc.fog.density = 0.00034 + 0.00022 * storm;
-    const useBK = BK.ready && ch1 > 0.5 && state !== "epi";
+    const useBK = BK.ready && state !== "epi";
     for (const o of farCh1) o.visible = !useBK;
+    let bkS = null;
     if (useBK) {
-      drawBack(cx, nk);
+      bkS = drawBack(cx, tx, nk, flash);
       sc.background = BK.tex;
-      sc.fog.color.set(mixHex("#8c6a68", "#141c2a", nk));
-      sc.fog.density = 0.00042;
+      sc.fog.color.copy(bkS.fog);
+      sc.fog.density = 0.00042 + 0.00022 * storm;
     }
     amb.color.copy(C(C(0x4a5c78, 0x33445f, nk), 0xc8c0b0, dawn));
     amb.intensity = (1.9 - 0.5 * nk) * (1 + 0.9 * dawn) + flash * 2.5;
     moon.color.copy(C(0x9fb8e0, 0xffd9a0, dawn));
     moon.intensity = 2.6 - 0.5 * nk + 1.2 * dawn - 0.8 * storm;
-    if (useBK) {
+    if (bkS && bkS.scene === "ch1") {
       // 그림 하늘의 노을빛에 맞춰 땅에 떨어지는 빛도 데운다
       amb.color.lerp(new T.Color(0x9a7486), (1 - nk) * 0.55);
       moon.color.lerp(new T.Color(0xffb08a), (1 - nk) * 0.6);
@@ -1617,6 +1795,18 @@ function init3D() {
         );
         m.rotation.set(0, (o.face || 1) > 0 ? 0 : Math.PI, 0);
         m.userData.t.visible = (o.wt || 1) < 3;
+        if (kidReady()) {
+          const L = lieTex((o.wt || 1) >= 3);
+          if (!m.userData.pl) {
+            m.userData.pl = new T.Mesh(new T.PlaneGeometry(40, 24), L.m);
+            m.userData.pl.position.set(0, 9, 0);
+            m.userData.pl.castShadow = true;
+            m.add(m.userData.pl);
+          }
+          m.userData.pl.material = L.m;
+          m.userData.pl.customDepthMaterial = L.d;
+          for (const ch of m.children) ch.visible = ch === m.userData.pl;
+        }
       }
     }
     soulM.forEach((g, i) => {
@@ -1642,6 +1832,27 @@ function init3D() {
       M.bird.opacity = s.a;
       for (const [w, d] of bw) w.rotation.x = fly ? d * Math.sin(time * 10) * 0.9 : d * 1.35;
       bird.rotation.z = fly ? -0.25 : 0;
+      if (kidReady()) {
+        // 그림 새: 날 때는 날개를 펴고 접기를 번갈아, 앉아서는 접은 채
+        if (!bird.userData.pl) {
+          const mk = (k) => {
+            const t = new T.Texture(PAINT.img[k]);
+            t.colorSpace = T.SRGBColorSpace;
+            t.needsUpdate = true;
+            return new T.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.05, side: T.DoubleSide, fog: false });
+          };
+          bird.userData.up = mk("bird_up");
+          bird.userData.dn = mk("bird_dn");
+          bird.userData.pl = new T.Mesh(new T.PlaneGeometry(16 * 2.3, 12 * 2.3), bird.userData.dn);
+          bird.userData.pl.position.set(0, 16, 0);
+          bird.add(bird.userData.pl);
+        }
+        const pl = bird.userData.pl;
+        for (const ch of bird.children) ch.visible = ch === pl;
+        pl.material = fly && Math.sin(time * 10) > 0 ? bird.userData.up : bird.userData.dn;
+        pl.material.opacity = s.a;
+        bird.rotation.z = fly ? -0.12 : 0;
+      }
       spL.position.set(s.x, -(s.y - s.alt) + 18, 14);
       spL.intensity = 900 * s.a;
     } else spL.intensity = 0;
@@ -1883,6 +2094,16 @@ function init3D() {
     rn.setScissorTest(true);
     rn.setViewport(0, H - OY - WH * S, W, WH * S);
     rn.setScissor(0, H - OY - WH * S, W, WH * S);
+    // 그림 아이: 3D 아이가 서 있을 자리에 판을 세우고 3D 아이는 숨긴다
+    KS.mesh.visible = false;
+    if (hero.g.visible && kidReady()) {
+      drawKidSprite();
+      const k = AGESC[AGE] || 1;
+      KS.mesh.position.set(hero.g.position.x, hero.g.position.y + 16 * k, hero.g.position.z);
+      KS.mesh.scale.set(p.face * k, k, 1);
+      KS.mesh.visible = true;
+      hero.g.visible = false;
+    }
     rn.render(sc, cam);
   }
   G3 = { draw, resize: resize3, info: () => rn.info };

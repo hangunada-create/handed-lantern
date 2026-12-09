@@ -202,5 +202,29 @@
   "h": 96,
   "px": 8,
   "py": 6
+ },
+ "ad_thigh": {
+  "file": "ad_thigh.png",
+  "k": 8,
+  "w": 35,
+  "h": 56,
+  "px": 2.2,
+  "py": 0.8
+ },
+ "ad_shin": {
+  "file": "ad_shin.png",
+  "k": 8,
+  "w": 44,
+  "h": 62,
+  "px": 1.95,
+  "py": 0.4
+ },
+ "ad_head": {
+  "file": "ad_head.png",
+  "k": 8,
+  "w": 96,
+  "h": 96,
+  "px": 5.6,
+  "py": 10.8
  }
 }
