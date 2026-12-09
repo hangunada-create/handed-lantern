@@ -57,6 +57,74 @@ function init3D() {
     tealOff: mat(0x3a4648),
     bird: new T.MeshStandardMaterial({ color: 0xf6f4ec, flatShading: true, emissive: 0x8090a8, emissiveIntensity: 0.45, transparent: true }),
   };
+  // 질감(2026-12-09): 모양은 3D가 세우고, 겉에는 파이썬으로 만든 무늬(art/tex/)를 입힌다.
+  // 세계 좌표에 붙는 삼면 투영이라 모양마다 펼침(UV)을 따로 만들 필요가 없다. 그림을 못 불러오면 예전 단색 그대로다.
+  (() => {
+    if (/[?&]flat\b/.test(location.search)) return;
+    const sv = (document.querySelector('script[src*="draw3d.js"]') || {}).src || "",
+      v = (sv.match(/\?v=([^&]+)/) || [])[1] || "0",
+      want = [
+        [M.ground, "flat", "strata"],
+        [M.rock, "rock", "rock"],
+        [M.mud, "mud", "strata"],
+        [M.mudDeep, "mud_deep", "strata"],
+        [M.wood, "wood", "wood"],
+        [M.navy, "indigo", "indigo"],
+        [M.white, "towel", "towel"],
+        [M.shell, "rock", "rock"],
+      ];
+    fetch("art/tex/meta.json?v=" + v)
+      .then((r) => r.json())
+      .then((meta) => {
+        const ld = new T.TextureLoader(),
+          tex = {},
+          an = rn.capabilities.getMaxAnisotropy();
+        const get = (k) =>
+          tex[k] ||
+          (tex[k] = new Promise((ok, no) =>
+            ld.load(
+              "art/tex/" + meta[k].file + "?v=" + v,
+              (t) => {
+                t.wrapS = t.wrapT = T.RepeatWrapping;
+                t.colorSpace = T.SRGBColorSpace;
+                t.anisotropy = an;
+                ok(t);
+              },
+              undefined,
+              no,
+            ),
+          ));
+        for (const [m, top, side] of want)
+          Promise.all([get(top), get(side)]).then(([tt, ts]) => {
+            m.onBeforeCompile = (sh) => {
+              sh.uniforms.tTop = { value: tt };
+              sh.uniforms.tSide = { value: ts };
+              sh.uniforms.sTop = { value: 1 / meta[top].world };
+              sh.uniforms.sSide = { value: 1 / meta[side].world };
+              sh.vertexShader = sh.vertexShader
+                .replace("#include <common>", "#include <common>\nvarying vec3 vTW;\nvarying vec3 vTN;")
+                .replace(
+                  "#include <project_vertex>",
+                  "#include <project_vertex>\n#ifdef USE_INSTANCING\nvTW=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;vTN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*objectNormal);\n#else\nvTW=(modelMatrix*vec4(transformed,1.0)).xyz;vTN=normalize(mat3(modelMatrix)*objectNormal);\n#endif",
+                );
+              sh.fragmentShader = sh.fragmentShader
+                .replace(
+                  "#include <common>",
+                  "#include <common>\nuniform sampler2D tTop;uniform sampler2D tSide;uniform float sTop;uniform float sSide;varying vec3 vTW;varying vec3 vTN;",
+                )
+                .replace(
+                  "#include <map_fragment>",
+                  "{vec3 nn=abs(normalize(vTN));nn=pow(nn,vec3(6.0));nn/=(nn.x+nn.y+nn.z);" +
+                    "vec3 ta=texture2D(tSide,vTW.zy*sSide).rgb;vec3 tb=mix(texture2D(tSide,vTW.xz*sSide).rgb,texture2D(tTop,vTW.xz*sTop).rgb,step(0.0,vTN.y));vec3 tc=texture2D(tSide,vTW.xy*sSide).rgb;" +
+                    "diffuseColor.rgb=ta*nn.x+tb*nn.y+tc*nn.z;}",
+                );
+            };
+            m.customProgramCacheKey = () => "tri-" + top + "-" + side;
+            m.needsUpdate = true;
+          });
+      })
+      .catch(() => {});
+  })();
   const add = (geo, m, x, y, z, par, noShadow) => {
     const o = new T.Mesh(geo, m);
     o.position.set(x, y, z);

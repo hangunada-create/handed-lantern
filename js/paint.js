@@ -2,9 +2,9 @@
 // 건네받은 등불 — 1장 그림판 (2026-12-09)
 // art/ch1/의 그림(파이썬으로 만든 에셋)을 겹쳐 그린다. 놀이 계산은 그대로이고, 1장 본길을 비출 때만 이 그림판을 쓴다.
 // 주소 끝에 ?old 를 붙이면 예전 그림(3D)으로 본다.
-const PAINT = { ready: false, img: {}, meta: null, pat: {}, pose: null, hand: null };
+const PAINT = { on: typeof location !== "undefined" && /[?&]paint\b/.test(location.search), ready: false, img: {}, meta: null, pat: {}, pose: null, hand: null };
 (function loadPaint() {
-  if (typeof Image === "undefined" || typeof location === "undefined" || /[?&](old|2d)\b/.test(location.search)) return;
+  if (typeof Image === "undefined" || !PAINT.on) return; // 2D 그림판은 ?paint 로만 연다(3D가 기본)
   const v = ((document.currentScript && document.currentScript.src.match(/\?v=([^&]+)/)) || [])[1] || "0";
   fetch("art/ch1/meta.json?v=" + v)
     .then((r) => r.json())
@@ -24,7 +24,7 @@ const PAINT = { ready: false, img: {}, meta: null, pat: {}, pose: null, hand: nu
     .catch(() => {});
 })();
 function paintNow() {
-  return PAINT.ready && state !== "epi" && camX + VW * 0.5 < 4560 && camX > -700;
+  return PAINT.on && PAINT.ready && state !== "epi" && camX + VW * 0.5 < 4560 && camX > -700;
 }
 const PK = (k) => PAINT.meta[k];
 // 그림 한 장을 세계 좌표(단위)로: 기준점 px,py를 (x,y)에 둔다

@@ -1,0 +1,34 @@
+{
+ "flat": {
+  "file": "flat.jpg",
+  "world": 120
+ },
+ "strata": {
+  "file": "strata.jpg",
+  "world": 110
+ },
+ "rock": {
+  "file": "rock.jpg",
+  "world": 90
+ },
+ "mud": {
+  "file": "mud.jpg",
+  "world": 90
+ },
+ "mud_deep": {
+  "file": "mud_deep.jpg",
+  "world": 90
+ },
+ "wood": {
+  "file": "wood.jpg",
+  "world": 40
+ },
+ "indigo": {
+  "file": "indigo.jpg",
+  "world": 14
+ },
+ "towel": {
+  "file": "towel.jpg",
+  "world": 14
+ }
+}
