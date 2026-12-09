@@ -60,7 +60,7 @@ const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /* ---------- 세계: 1장 「넋건지기」 — 해 질 녘의 갯벌 (설계도: design/chapter1.md) ---------- */
-const WORLD_END = 70000;
+const WORLD_END = 150000; // 이어 붙인 방이 28000부터 1000씩 늘어난다
 const statics = [
   { x: -260, y: -200, w: 80, h: 700 }, // 왼쪽 끝
   // 0~1. 깨어남과 갯길
@@ -692,7 +692,26 @@ function addRoom(id, name, afterId, d) {
   const head = ROOMS.find((r) => r.id === afterId),
     last = head.tail || head;
   const exit = DOORS.find((q) => q.any && q.ax === last.outX && q.ay === last.outY);
-  const r = { id, name, O, kit: true, keep: !!d.keep, t: 0, inX: O + (d.inX == null ? 40 : d.inX), inY: d.inY, outX: O + d.outX, outY: d.outY, head };
+  // 재료 목록(땅은 세지 않는다): 방 하나에 셋까지(tests/arc.js)
+  const elems = [];
+  if (d.mud) elems.push((d.mud.some((m) => (m.stakes || []).length) ? "말뚝 " : "") + "펄");
+  if (d.water) {
+    const tide = d.water.some((w) => typeof w.lv !== "number"),
+      flow = d.water.some((w) => w.flow),
+      buoy = d.water.some((w) => w.buoys);
+    if (tide) elems.push("물때");
+    if (flow) elems.push("물살");
+    if (buoy) elems.push("부표");
+    if (!tide && !flow && !buoy) elems.push("물");
+  }
+  if (d.keep) elems.push("몸");
+  if (d.crates) elems.push("상자");
+  if (d.climb) elems.push("그물");
+  if (d.waves) elems.push("파도");
+  if (d.bounce) elems.push("그물 침대");
+  if (d.rotten) elems.push("삭은 널");
+  if (d.wind) elems.push("돌풍");
+  const r = { id, name, O, kit: true, mech: d.mech, beat: d.beat, elems, keep: !!d.keep, t: 0, inX: O + (d.inX == null ? 40 : d.inX), inY: d.inY, outX: O + d.outX, outY: d.outY, head };
   if (last === head) {
     head.exitDoor = exit;
     head.orig = [exit.bx, exit.by];
@@ -719,6 +738,11 @@ function addRoom(id, name, afterId, d) {
     const z = { x: O + w.x, x2: O + w.x2, lv };
     RWZ.push(z);
     if (typeof L !== "number") r.tide = true;
+    if (w.sail) {
+      // 돌풍이 물에 뜬 것을 민다(돛처럼): 바람이 부는 동안만 물살이 있는 셈이다
+      z.sail = r;
+      z.stop = O + (d.wind.v > 0 ? w.x2 : w.x);
+    }
     if (w.flow) {
       // 물살: 물에 뜬 상자와 몸을 흐르는 쪽으로 실어 가고, 그물막이(stop)에서 멈춘다
       z.flow = w.flow;
@@ -728,11 +752,26 @@ function addRoom(id, name, afterId, d) {
       for (const zz of [-44, 0, 44]) RDECO.push({ x: z.stop + (w.flow > 0 ? 0 : -3), y: 232, w: 3, h: 60, z: zz, d: 3, mat: "wood" }); // 그물막이 말뚝
       RDECO.push({ x: z.stop + (w.flow > 0 ? 0.5 : -2.5), y: 238, w: 1.5, h: 50, z: 0, d: 90, mat: "white" }); // 그물
     }
-    for (const b of w.buoys || []) {
-      const q = { x: O + b, y: 0, w: 26, h: 8, mat: "buoy", buoy: true, lv, sink: 0, ph: b * 0.37, d: 26 };
+    for (const e of w.buoys || []) {
+      // 숫자는 통 하나짜리 부표, {x,w}는 통 여럿을 널로 엮은 긴 부표(가라앉는 것은 같다)
+      const b = typeof e === "number" ? e : e.x,
+        q = { x: O + b, y: 0, w: e.w || 26, h: 8, mat: "buoy", buoy: true, lv, sink: 0, ph: b * 0.37, d: 26 };
       BUOYS.push(q);
       RDYN.push(q);
     }
+  }
+  // 삭은 널: 무게 1(아이 하나, 상자 하나)은 버티지만 2부터는 0.5초 만에 부러져 떨어진다
+  r.rot = (d.rotten || []).map((n) => {
+    const q = { x: O + n.x, y: n.y, y0: n.y, w: n.w, h: 4, mat: "rot", d: 30, rot: true, t: 0, vy: 0 };
+    RDYN.push(q);
+    return q;
+  });
+  // 돌풍: on초 불고 off초 멎는다. 부는 동안에는 뛰어오른 몸을 v만큼 민다(땅에 선 몸은 밀지 않는다)
+  if (d.wind) {
+    const w = d.wind;
+    // y2가 있으면 그 높이보다 위에서만 분다(발이 y2보다 높이 떠야 밀린다)
+    r.wind = { x: O + w.x, x2: O + w.x2, v: w.v, y2: w.y2 || 1e9, on: () => r.t % (w.on + w.off) < w.on };
+    for (const y of w.y2 ? [w.y2 - 84, w.y2 - 54, w.y2 - 24] : [150, 185, 220]) FLOWS.push({ x: r.wind.x, x2: r.wind.x2, lv: () => y, dir: Math.sign(w.v), on: r.wind.on, sp: 320, len: 26 });
   }
   for (const n of d.bounce || []) {
     const q = { x: O + n.x, y: n.y, w: n.w, h: 4, prop: true, bounce: true };
@@ -746,6 +785,11 @@ function addRoom(id, name, afterId, d) {
     objs = objs.filter((o) => !((o.type === "crate" || o.type === "sled") && inRoom(o, r)));
     for (const c of d.crates || []) objs.push({ type: c.sled ? "sled" : "crate", x: O + c.x, y: c.y, w: c.w, h: c.h, vy: 0, vx: 0, sink: 0, wt: c.wt || 1 });
     r.t = 0;
+    for (const q of r.rot) {
+      q.y = q.y0;
+      q.t = 0;
+      q.vy = 0;
+    }
     if (d.init) d.init(r);
   };
   r.reset = r.init; // 방에서 쓰러지면 상자와 물때는 처음으로 돌아간다(쓰러진 몸은 남는다)
@@ -753,6 +797,14 @@ function addRoom(id, name, afterId, d) {
     r.t = 0;
   };
   return r;
+}
+// 이어 붙인 방에서는 화면이 방 밖(옆방)을 비추지 않게 붙든다. 방이 화면보다 좁으면 가운데에 둔다
+function camRoom(c) {
+  const rm = p && p.x > ANNEX ? roomAt(p.x) : null;
+  if (!rm || !rm.kit) return c;
+  const lo = rm.O - 100,
+    hi = rm.O + 860 - VW;
+  return hi > lo ? clamp(c, lo, hi) : (lo + hi) / 2;
 }
 function ropeFloor(x) {
   return x < O14 - 10 ? 199 : x < O14 + 12 ? 249 : x >= O14 + 600 ? 269 : 299;
@@ -791,6 +843,31 @@ function roomsTick(dt) {
     if (rm && rm.kit) rm.t += dt * waitK; // 이어 붙인 방의 물때 시계(가만히 기다리면 빨리 간다)
   }
   const standsOn = (q) => alive && p.x + p.w > q.x && p.x < q.x + q.w && Math.abs(p.y + p.h - q.y) < 4;
+  {
+    const rm = p.x > ANNEX ? roomAt(p.x) : null;
+    if (rm && rm.kit) {
+      // 삭은 널
+      for (const q of rm.rot) {
+        if (q.vy > 0) {
+          q.vy += 2400 * dt; // 부러진 널은 사람보다 먼저 떨어져, 위에 섰던 몸이 그대로 떨어진다
+          q.y += q.vy * dt;
+          if (q.y > q.y0 + 260) q.y = 9000;
+          continue;
+        }
+        if (q.y > 5000) continue;
+        let wt = standsOn(q) ? WT[AGE] : 0;
+        for (const o of objs) if (o.type === "crate" && o.x + o.w > q.x && o.x < q.x + q.w && Math.abs(o.y + o.h - q.y) < 4) wt += o.wt || 1;
+        q.t = wt >= 2 ? q.t + dt : 0;
+        q.y = q.y0 + (q.t > 0 ? 1.5 : 0); // 무게가 실리면 살짝 내려앉는다(삐걱)
+        if (q.t > 0.5) {
+          q.vy = 260;
+          sfx("knot");
+        }
+      }
+      // 돌풍
+      if (rm.wind && alive && p.coyote < 0.08 && !p.climb && p.y + p.h < rm.wind.y2 && p.x + 7 > rm.wind.x && p.x + 7 < rm.wind.x2 && rm.wind.on()) movePX(rm.wind.v * dt, false);
+    }
+  }
   // 부표: 윗면이 수면보다 14 높이 떠 있다. 딛고 서면 초당 12씩 가라앉고(1초 남짓이면 발이 물에 닿아 뛰는 힘이 약해진다), 내려서면 초당 30씩 떠오른다
   for (const b of BUOYS) {
     const lv = b.lv();
@@ -798,6 +875,7 @@ function roomsTick(dt) {
     b.y = lv === null ? 9000 : lv - 14 + b.sink + Math.sin(time * 2 + b.ph) * 1.2;
   }
   // 물살: 물에 뜬 상자와 몸을 실어 간다. 그 위에 선 사람도 함께 간다. 그물막이나 앞선 것에 닿으면 멈춘다
+  for (const z of RWZ) if (z.sail) z.flow = z.sail.wind.on() ? z.sail.wind.v * 0.4 : 0;
   for (const z of RWZ)
     if (z.flow) {
       const lv = z.lv();
@@ -1174,7 +1252,7 @@ function roomsStep(dt, G, dir) {
         p.doorCd = 0.3;
         fade = 0.8;
         sfx("door");
-        camX = clamp(p.x + 7 - VW * 0.42, -180, WORLD_END - VW);
+        camX = camRoom(clamp(p.x + 7 - VW * 0.42, -180, WORLD_END - VW));
         spirit.x = p.x + 60;
         spirit.y = to[1];
         spirit.fly = true;

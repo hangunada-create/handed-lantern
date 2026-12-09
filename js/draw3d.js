@@ -611,12 +611,12 @@ function init3D() {
     mkDoor(d.bx, -17, 0.9, d.by);
   }
   // 꿈의 방들의 장치
-  const RMAT = { wood: M.wood, hull: M.hull, steel: M.steel, white: M.white, rock: M.rock };
+  const RMAT = { wood: M.wood, hull: M.hull, steel: M.steel, white: M.white, rock: M.rock, rot: mat(0x3b352f, { roughness: 1 }) }; // rot: 삭은 널(검게 삭은 나무)
   for (const d of RDECO) gbox(d.x, d.y, d.w, d.h, d.z || 0, d.d || 40, RMAT[d.mat] || M.wood);
   const flowM = FLOWS.map((f) => {
     const a = [],
       n = Math.max(4, Math.round((f.x2 - f.x) / 40));
-    for (let i = 0; i < n; i++) a.push(add(new T.BoxGeometry(13, 0.6, 1.5), M.white, 0, 0, 0, null, true));
+    for (let i = 0; i < n; i++) a.push(add(new T.BoxGeometry(f.len || 13, 0.6, 1.5), M.white, 0, 0, 0, null, true));
     return a;
   }); // 물살: 수면 위를 흐르는 쪽으로 움직이는 흰 줄
   const pourM = POURS.map((q) =>
@@ -624,9 +624,33 @@ function init3D() {
   ); // 쏟아지는 물줄기
   const buoyMat = mat(0xd4622a, { roughness: 0.55 }), // 부표: 주황 통에 흰 띠, 꼭대기에 작은 깃대
     buoyBand = mat(0xe9e2d0, { roughness: 0.7 });
-  const rdynM = RDYN.map((d) => {
+  const rdynM = RDYN.map((d, k) => {
+    if (d.rot) {
+      // 삭은 널: 길이가 들쭉날쭉하고 조금씩 뒤틀린 검은 널 석 장(성한 다리와 한눈에 달라 보이게)
+      const g = new T.Group();
+      [-11, 0, 11].forEach((z, j) => {
+        const r = ((k * 7 + j * 13) % 10) / 10,
+          m = add(new T.BoxGeometry(d.w - 3 - r * 5, 2.6, 8.5), RMAT.rot, (r - 0.5) * 3, (r - 0.5) * 1.6, z, g);
+        m.rotation.z = (r - 0.5) * (d.w > 100 ? 0.006 : 0.07);
+        m.rotation.x = (r - 0.5) * 0.3;
+      });
+      sc.add(g);
+      return g;
+    }
     if (!d.buoy) return box(d.w, d.h, d.noObj ? 64 : d.d || 34, RMAT[d.mat] || M.wood, 0, 0, 0);
     const g = new T.Group();
+    if (d.w > 40) {
+      // 긴 부표: 통 여럿 위에 널을 얹어 엮었다
+      const n = Math.round(d.w / 34);
+      for (let i = 0; i < n; i++) {
+        const x = -d.w / 2 + ((i + 0.5) * d.w) / n;
+        add(new T.CylinderGeometry(12, 10.5, 11, 8), buoyMat, x, -4, 0, g);
+        add(new T.CylinderGeometry(12.3, 12.3, 2.5, 8), buoyBand, x, 0.2, 0, g);
+      }
+      for (const z of [-8, 0, 8]) add(new T.BoxGeometry(d.w, 2.4, 7), M.wood, 0, 3, z, g);
+      sc.add(g);
+      return g;
+    }
     add(new T.CylinderGeometry(13, 11, 12, 8), buoyMat, 0, -2, 0, g);
     add(new T.CylinderGeometry(13.3, 13.3, 3, 8), buoyBand, 0, 2.6, 0, g);
     add(new T.CylinderGeometry(0.8, 0.8, 16, 4), M.wood, 9, 12, -6, g);
@@ -641,7 +665,7 @@ function init3D() {
     for (let i = 0; i <= n; i++) add(new T.BoxGeometry(0.8, 0.8, 44), M.white, q.x + (q.w * i) / n, -q.y - 1, 0, g, true);
     for (const z of [-22, -11, 0, 11, 22]) add(new T.BoxGeometry(q.w, 0.8, 0.8), M.white, q.x + q.w / 2, -q.y - 1, z, g, true);
     sc.add(g);
-    for (const x of [q.x - 3, q.x + q.w + 3]) for (const z of [-24, 24]) gbox(x - 2, q.y - 12, 4, 70, z, 4, M.wood);
+    for (const x of [q.x - 3, q.x + q.w + 3]) for (const z of [-24, 24]) gbox(x - 2, q.y - 12, 4, Math.max(70, 330 - q.y), z, 4, M.wood);
     return g;
   });
   for (const z of RWZ) {

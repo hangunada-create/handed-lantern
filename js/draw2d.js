@@ -1772,7 +1772,7 @@ function render() {
           ctx.rect(d.x, d.y, d.w, d.h);
         },
         1.4,
-        d.mat === "hull" ? C_HULL : C_WOOD,
+        d.mat === "hull" ? C_HULL : d.rot ? "#3b352f" : C_WOOD,
       );
   for (const c of RCLIMB)
     if (!c.hz && c.x < hi && c.x + c.w > lo) {
@@ -1982,9 +1982,9 @@ function render() {
     ctx.lineWidth = 0.8;
     const W = f.x2 - f.x;
     for (let j = 0; j < W / 40; j++) {
-      const u = (time * 70 + j * 40 + ((j * 37) % 23)) % W,
+      const u = (time * (f.sp || 70) + j * 40 + ((j * 37) % 23)) % W,
         x = f.dir > 0 ? f.x + u : f.x2 - u;
-      seg(x, lv + 3 + (j % 3) * 5, x + 9 * f.dir, lv + 3 + (j % 3) * 5);
+      seg(x, lv + 3 + (j % 3) * 5, x + (f.len || 9) * f.dir, lv + 3 + (j % 3) * 5);
     }
   } // 물살(2D)
   drawStorm(lo, hi, cx);

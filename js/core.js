@@ -98,7 +98,7 @@ function spawn() {
     hang: false,
     ropePull: false,
   };
-  camX = clamp(p.x + 7 - VW * 0.42, -180, WORLD_END - VW);
+  camX = camRoom(clamp(p.x + 7 - VW * 0.42, -180, WORLD_END - VW));
   if (Math.floor(cpOrd()) === 8) {
     t2Level = BASIN2.low;
     t2T = 0;
@@ -544,11 +544,32 @@ function mudFloorP() {
   const m = mudAt(p.x + 7);
   return m ? [{ x: m.x, y: MUD_TOP + p.sink, w: m.w, h: 40, mud: true }] : [];
 }
+// 세계가 길어져도 한 틱의 계산이 늘지 않게: 부딪힘은 가까운 땅만 본다(아이 둘레 ±900, 물건 둘레 ±300). 결과는 전부를 볼 때와 같다
+let nearC = null,
+  nearN = -1,
+  nearL = [];
+function nearStatics() {
+  if (nearC === null || Math.abs(p.x - nearC) > 300 || statics.length !== nearN) {
+    nearC = p.x;
+    nearN = statics.length;
+    nearL = statics.filter((s) => s.x < nearC + 900 && s.x + s.w > nearC - 900);
+  }
+  return nearL;
+}
+function staticsBy(o) {
+  if (Math.abs(o.x - p.x) < 500) return nearStatics().slice();
+  if (o._nc == null || Math.abs(o.x - o._nc) > 150 || o._nn !== statics.length) {
+    o._nc = o.x;
+    o._nn = statics.length;
+    o._ns = statics.filter((s) => s.x < o.x + o.w + 450 && s.x + s.w > o.x - 450);
+  }
+  return o._ns.slice();
+}
 function playerSolids() {
-  return statics.concat(solidObjs(), dynSolids(), mudFloorP());
+  return nearStatics().concat(solidObjs(), dynSolids(), mudFloorP());
 }
 function solidsFor(o) {
-  const a = statics.slice();
+  const a = staticsBy(o);
   for (const m of MUDS) if (!m.deep) a.push({ x: m.x, y: MUD_BED - 10, w: m.w, h: 30 });
   for (const q of objs) if (q !== o && !q.ghost) a.push(q);
   for (const d of dynSolids()) if (!d.noObj) a.push(d);
@@ -831,12 +852,15 @@ function stepPlayer(dt) {
     const cxp = p.x + 7;
     for (const o of OYSTERS) if (cxp >= o[0] && cxp < o[1]) return die("oyster");
   }
+  // 삭은 널: 무게 2부터는 뛰어서 내려앉으면 곧바로 부러진다(달려서 지나는 것만 버틴다)
+  if (landOn && wasAir && landOn.rot && vy > 200 && WT[AGE] >= 2) landOn.t = 9;
   // 그물 침대: 떨어진 높이의 여덟 할만큼 튕겨 올린다. 내려앉는 순간 점프를 누르고 있으면 적어도 제자리 뛰기의 1.5배쯤(94) 뛴다
   if (landOn && wasAir && landOn.bounce && vy > 80) {
     const fell = Math.max(0, p.y - p.peakY); // 떨어진 높이의 여덟 할만큼 되튄다
     const up = Math.min(Math.max(Math.sqrt(2 * GRAV * fell * 0.8), inp("jump") ? JVA[AGE] * 1.25 : 0), 700);
     if (up > 120) {
       p.vy = -up;
+      p.peakY = p.y; // 다음에는 이번에 튀어 오른 높이에서 다시 잰다(가만히 두면 점점 낮아져 멎는다)
       p.noCut = true;
       p.onGround = false;
       p.y -= 1;
@@ -1424,7 +1448,7 @@ function tick(dt) {
     if (state === "play" && !p.dead) {
       const tx = p.x + 7 - VW * 0.42;
       camX += (tx - camX) * Math.min(1, dt * 5);
-      camX = clamp(camX, -180, WORLD_END - VW);
+      camX = camRoom(clamp(camX, -180, WORLD_END - VW));
     }
   } else {
     worldTick(dt);
