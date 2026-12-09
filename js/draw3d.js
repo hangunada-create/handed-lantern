@@ -622,7 +622,28 @@ function init3D() {
   const pourM = POURS.map((q) =>
     add(new T.BoxGeometry(2.8, 1, 2.8), new T.MeshBasicMaterial({ color: 0x8fd0d2, transparent: true, opacity: 0.8 }), q.x, 0, q.z || 62, null, true),
   ); // 쏟아지는 물줄기
-  const rdynM = RDYN.map((d) => box(d.w, d.h, d.noObj ? 64 : d.d || 34, RMAT[d.mat] || M.wood, 0, 0, 0));
+  const buoyMat = mat(0xd4622a, { roughness: 0.55 }), // 부표: 주황 통에 흰 띠, 꼭대기에 작은 깃대
+    buoyBand = mat(0xe9e2d0, { roughness: 0.7 });
+  const rdynM = RDYN.map((d) => {
+    if (!d.buoy) return box(d.w, d.h, d.noObj ? 64 : d.d || 34, RMAT[d.mat] || M.wood, 0, 0, 0);
+    const g = new T.Group();
+    add(new T.CylinderGeometry(13, 11, 12, 8), buoyMat, 0, -2, 0, g);
+    add(new T.CylinderGeometry(13.3, 13.3, 3, 8), buoyBand, 0, 2.6, 0, g);
+    add(new T.CylinderGeometry(0.8, 0.8, 16, 4), M.wood, 9, 12, -6, g);
+    add(new T.BoxGeometry(7, 4, 0.6), buoyBand, 12.5, 18, -6, g);
+    sc.add(g);
+    return g;
+  });
+  // 그물 침대: 두 말뚝 사이에 팽팽히 맨 그물. 내려앉으면 가운데가 출렁인다
+  const bounceM = BOUNCE.map((q) => {
+    const g = new T.Group(),
+      n = Math.max(4, Math.round(q.w / 9));
+    for (let i = 0; i <= n; i++) add(new T.BoxGeometry(0.8, 0.8, 44), M.white, q.x + (q.w * i) / n, -q.y - 1, 0, g, true);
+    for (const z of [-22, -11, 0, 11, 22]) add(new T.BoxGeometry(q.w, 0.8, 0.8), M.white, q.x + q.w / 2, -q.y - 1, z, g, true);
+    sc.add(g);
+    for (const x of [q.x - 3, q.x + q.w + 3]) for (const z of [-24, 24]) gbox(x - 2, q.y - 12, 4, 70, z, 4, M.wood);
+    return g;
+  });
   for (const z of RWZ) {
     const rm = roomAt((z.x + z.x2) / 2);
     z.sink = !!(rm && !keepsBody(rm));
@@ -1438,6 +1459,10 @@ function init3D() {
       g.visible = c[3] < 0.92;
       g.rotation.y = Math.sin(time * 0.6 + c[2]) > 0 ? 0.3 : -0.3;
     }
+    BOUNCE.forEach((q, i) => {
+      q.bT = Math.max(0, (q.bT || 0) - 1 / 60);
+      bounceM[i].position.y = -Math.sin((q.bT / 0.35) * Math.PI * 3) * 5 * (q.bT / 0.35);
+    });
     RDYN.forEach((d, i) => {
       const m = rdynM[i];
       m.visible = d.y < 5000;

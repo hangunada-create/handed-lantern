@@ -1752,6 +1752,18 @@ function render() {
         1.4,
         d.mat === "hull" ? C_HULL : C_WOOD,
       );
+  for (const q of BOUNCE)
+    if (q.x < hi && q.x + q.w > lo) {
+      // 그물 침대(2D): 두 말뚝과 그물 줄
+      ctx.strokeStyle = K;
+      ctx.lineWidth = 2;
+      seg(q.x - 3, q.y - 8, q.x - 3, q.y + 40);
+      seg(q.x + q.w + 3, q.y - 8, q.x + q.w + 3, q.y + 40);
+      ctx.strokeStyle = LT;
+      ctx.lineWidth = 1;
+      seg(q.x - 3, q.y, q.x + q.w + 3, q.y);
+      for (let x = q.x + 4; x < q.x + q.w; x += 8) seg(x, q.y, x + 4, q.y + 4);
+    }
   for (const d of RDYN)
     if (d.y < 5000 && d.x < hi && d.x + d.w > lo)
       haloFill(

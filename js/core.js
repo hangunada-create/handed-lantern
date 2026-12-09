@@ -800,9 +800,12 @@ function stepPlayer(dt) {
     if (p.vy > 90) p.vy = 90;
   } else {
     p.vy += GRAV * dt;
-    if (p.vy < 0 && !inp("jump")) p.vy += GRAV * dt * 1.4;
+    if (p.vy >= 0) p.noCut = false;
+    if (p.vy < 0 && !inp("jump") && !p.noCut) p.vy += GRAV * dt * 1.4; // 점프를 일찍 떼면 낮게 뛴다(그물 침대가 튕겨 올릴 때는 그대로 올라간다)
     if (p.vy > 900) p.vy = 900;
   }
+  if (p.onGround || p.climb || p.peakY == null) p.peakY = p.y; // 공중에 뜬 뒤 가장 높았던 자리(그물 침대가 떨어진 높이만큼 튕겨 올린다)
+  else p.peakY = Math.min(p.peakY, p.y);
   const wasAir = !p.onGround,
     vy = p.vy;
   p.onGround = false;
@@ -827,6 +830,19 @@ function stepPlayer(dt) {
   if (landOn && wasAir && vy > 420 && statics.includes(landOn) && !landOn.rock) {
     const cxp = p.x + 7;
     for (const o of OYSTERS) if (cxp >= o[0] && cxp < o[1]) return die("oyster");
+  }
+  // 그물 침대: 떨어진 높이의 여덟 할만큼 튕겨 올린다. 내려앉는 순간 점프를 누르고 있으면 적어도 제자리 뛰기의 1.5배쯤(94) 뛴다
+  if (landOn && wasAir && landOn.bounce && vy > 80) {
+    const fell = Math.max(0, p.y - p.peakY); // 떨어진 높이의 여덟 할만큼 되튄다
+    const up = Math.min(Math.max(Math.sqrt(2 * GRAV * fell * 0.8), inp("jump") ? JVA[AGE] * 1.25 : 0), 700);
+    if (up > 120) {
+      p.vy = -up;
+      p.noCut = true;
+      p.onGround = false;
+      p.y -= 1;
+      landOn.bT = 0.35; // 그물이 출렁인다(그림용)
+      sfx("knot");
+    }
   }
   // 펄: 받쳐 주는 것이 없으면 조금씩 빠진다. 말뚝 밑동에 붙어 있으면 버틴다.
   {

@@ -91,6 +91,30 @@ T.mast=()=>{
   enter('mast');calm();R(188);U(()=>g.p.climb,{grab:1},1);U(()=>g.p.onGround&&g.p.y<130||g.p.y<100,{grab:1,jump:1},5);U(()=>g.p.onGround&&g.p.y<130,{grab:1,right:1},2);
   R(540);calm();out();done('돛대와 활대','쓰러짐 '+g.deaths);
 };
+const hop=x=>{g.setJump();U(()=>X()>=x,{right:1,jump:1},1);U(()=>g.p.onGround,{},1);};   // x까지 뛰어 내려앉는다
+const climb=(y)=>{U(()=>g.p.climb,{grab:1,jump:1},2);U(()=>g.p.onGround&&g.p.y<y+8||g.p.y<y-22,{grab:1,jump:1},6);U(()=>g.p.onGround&&g.p.y<y+8,{grab:1,right:1},2);};
+T.buoys=()=>{
+  enter('buoys');R(178);hop(259);W(4.5);no('부표 위에 머물면 가라앉아 잠긴다',dead());
+  enter('buoys');R(178);for(const x of [259,349,439,529,630])hop(x);out();done('부표 징검다리','쓰러짐 '+g.deaths);
+};
+T.buoyledge=()=>{
+  enter('buoyledge');R(178);hop(259);hop(349);hop(439);W(1.6);hop(500);no('마지막 부표에서 머뭇거리면 둑에 못 오른다',g.p.y>190);
+  enter('buoyledge');R(178);hop(259);hop(349);hop(439);hop(500);out();done('부표와 높은 둑','쓰러짐 '+g.deaths);
+};
+T.ride=()=>{
+  enter('ride');R(88);U(()=>crate().y>240,{right:1,grab:1},5);hop(crate().x-O+14);U(()=>crate().x-O>=540,{},12);hop(604);out();done('떠내려가는 상자','쓰러짐 '+g.deaths);
+};
+T.rideBuoy=()=>{
+  enter('rideBuoy');R(88);U(()=>crate().y>240,{right:1,grab:1},5);hop(crate().x-O+14);U(()=>crate().x-O>=350,{},12);hop(446);hop(536);hop(624);out();done('물살 끝의 부표','쓰러짐 '+g.deaths);
+};
+T.hammock=()=>{
+  enter('hammock');E(`p.x=${O}+452`);W(.2);J();R(520,{},1.5);no('그물 없이는 턱에 못 오른다',g.p.y>200);
+  enter('hammock');L(40);R(360);hop(405);g.setJump();U(()=>!g.p.onGround,{jump:1},.3);U(()=>g.p.vy<-450,{jump:1},2);U(()=>g.p.onGround&&g.p.y<200,{jump:1,right:1},2);out();done('그물 침대');
+};
+T.hammock2=()=>{
+  enter('hammock2');R(340);g.setJump();let m=999;for(let i=0;i<70;i++){run(.05,{jump:1});m=Math.min(m,g.p.y);}no('그물에서 뛰는 것만으로는 모자라다(가장 높이 '+Math.round(290-28-m)+')',m>140);
+  enter('hammock2');R(137);climb(72);R(262);U(()=>g.p.vy<-100,{right:1},3);U(()=>g.p.onGround,{right:1},3);out();done('더 높이');
+};
 for(const k in T)if(!only||only===k)T[k]();
 if(!only){   // 이음 점검: 원래 방의 나가는 문에서 문을 따라가면 이어 붙인 방들을 차례로 지나 본길로 나온다
   for(const h of E("ROOMS.filter(r=>r.exitDoor).map(r=>r.id)")){

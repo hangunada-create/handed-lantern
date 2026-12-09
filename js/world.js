@@ -190,6 +190,8 @@ const DOORS = [{ ax: 12244, ay: 250, bx: 12332, by: 178 }]; // 꿈의 문: 들�
 checkpoints.forEach((c, i) => (c.ord = i));
 const ANNEX = 13500,
   RDYN = [],
+  BUOYS = [], // 부표: 물에 떠 있다가, 딛고 서면 천천히 가라앉고 내려서면 다시 떠오른다
+  BOUNCE = [], // 그물 침대: 말뚝 사이에 팽팽히 맨 그물. 내려앉으면 튕겨 올린다
   RDECO = [],
   RWZ = [],
   RCLIMB = [],
@@ -714,8 +716,28 @@ function addRoom(id, name, afterId, d) {
   for (const w of d.water || []) {
     const L = w.lv,
       lv = typeof L === "number" ? () => L : () => L.lo - (L.lo - L.hi) * (0.5 - 0.5 * Math.cos((r.t / L.per) * 2 * Math.PI));
-    RWZ.push({ x: O + w.x, x2: O + w.x2, lv });
+    const z = { x: O + w.x, x2: O + w.x2, lv };
+    RWZ.push(z);
     if (typeof L !== "number") r.tide = true;
+    if (w.flow) {
+      // 물살: 물에 뜬 상자와 몸을 흐르는 쪽으로 실어 가고, 그물막이(stop)에서 멈춘다
+      z.flow = w.flow;
+      z.stop = O + w.stop;
+      FLOWS.push({ x: z.x, x2: z.x2, lv, dir: Math.sign(w.flow), on: () => true });
+      for (let i = 0; i < 5; i++) RDECO.push({ x: z.stop + (w.flow > 0 ? 0 : -3), y: 236 + i * 9, w: 3, h: 2, z: -30 + i * 20, d: 2, mat: "white" });
+      for (const zz of [-44, 0, 44]) RDECO.push({ x: z.stop + (w.flow > 0 ? 0 : -3), y: 232, w: 3, h: 60, z: zz, d: 3, mat: "wood" }); // 그물막이 말뚝
+      RDECO.push({ x: z.stop + (w.flow > 0 ? 0.5 : -2.5), y: 238, w: 1.5, h: 50, z: 0, d: 90, mat: "white" }); // 그물
+    }
+    for (const b of w.buoys || []) {
+      const q = { x: O + b, y: 0, w: 26, h: 8, mat: "buoy", buoy: true, lv, sink: 0, ph: b * 0.37, d: 26 };
+      BUOYS.push(q);
+      RDYN.push(q);
+    }
+  }
+  for (const n of d.bounce || []) {
+    const q = { x: O + n.x, y: n.y, w: n.w, h: 4, prop: true, bounce: true };
+    statics.push(q);
+    BOUNCE.push(q);
   }
   for (const c of d.climb || []) RCLIMB.push({ x: O + c.x, y: c.y, w: c.w, h: c.h, net: c.kind === "net", rope: c.kind === "rope", hz: c.kind === "hz", front: true });
   if (d.waves) RWAVE.push({ x: O + d.waves.x, x2: O + d.waves.x2, holds: d.waves.holds.map((x) => O + x) });
@@ -768,6 +790,36 @@ function roomsTick(dt) {
     const rm = roomAt(p.x);
     if (rm && rm.kit) rm.t += dt * waitK; // 이어 붙인 방의 물때 시계(가만히 기다리면 빨리 간다)
   }
+  const standsOn = (q) => alive && p.x + p.w > q.x && p.x < q.x + q.w && Math.abs(p.y + p.h - q.y) < 4;
+  // 부표: 윗면이 수면보다 14 높이 떠 있다. 딛고 서면 초당 12씩 가라앉고(1초 남짓이면 발이 물에 닿아 뛰는 힘이 약해진다), 내려서면 초당 30씩 떠오른다
+  for (const b of BUOYS) {
+    const lv = b.lv();
+    b.sink = clamp(b.sink + (standsOn(b) ? 12 : -30) * dt, 0, 50);
+    b.y = lv === null ? 9000 : lv - 14 + b.sink + Math.sin(time * 2 + b.ph) * 1.2;
+  }
+  // 물살: 물에 뜬 상자와 몸을 실어 간다. 그 위에 선 사람도 함께 간다. 그물막이나 앞선 것에 닿으면 멈춘다
+  for (const z of RWZ)
+    if (z.flow) {
+      const lv = z.lv();
+      if (lv === null) continue;
+      for (const o of objs) {
+        if ((o.type !== "crate" && o.type !== "body") || o.ghost) continue;
+        const c = o.x + o.w / 2;
+        if (c <= z.x || c >= z.x2 || o.y + o.h < lv - 1 || o.y > lv + 4) continue;
+        let dx = z.flow * dt;
+        if (z.flow > 0) dx = Math.min(dx, z.stop - (o.x + o.w));
+        else dx = Math.max(dx, z.stop - o.x);
+        for (const q of objs)
+          if (q !== o && (q.type === "crate" || q.type === "body") && Math.abs(q.y - o.y) < 12) {
+            if (z.flow > 0 && q.x >= o.x) dx = Math.min(dx, q.x - (o.x + o.w));
+            if (z.flow < 0 && q.x <= o.x) dx = Math.max(dx, q.x + q.w - o.x);
+          }
+        if (z.flow > 0 ? dx <= 0 : dx >= 0) continue;
+        const ride = standsOn(o);
+        o.x += dx;
+        if (ride) movePX(dx, false);
+      }
+    }
   // 뻘배: 펄 위에 뜬다. 타고 붙잡은 채 밀면 미끄러지고, 멈춰 서 있으면 가라앉아 박힌다
   for (const o of objs) {
     if (o.type !== "sled") continue;
