@@ -476,6 +476,7 @@ function init3D() {
     z.m.receiveShadow = true;
   }
   // 먼 풍경: 유달산, 목포대교, 섬들
+  const farN0 = sc.children.length;
   for (const [x, h, rad] of [
     [-700, 330, 250],
     [-430, 470, 260],
@@ -493,6 +494,7 @@ function init3D() {
     }
     for (let x = 1500; x < 4520; x += 280) add(new T.BoxGeometry(14, 160, 14), M.steel, x, -228, -2400, null, true);
   }
+  const farCh1 = sc.children.slice(farN0); // 1장의 먼 산과 다리: 그림 배경이 있으면 숨긴다
   for (let x = 5200; x < 15500; x += 900 + r() * 1400) {
     const h = 90 + r() * 150;
     add(jit(new T.ConeGeometry(260 + r() * 240, h, 6, 1), 18), M.far, x, -270 + h / 2 - 10, -2800 - r() * 900, null, true);
@@ -1226,6 +1228,116 @@ function init3D() {
     c.style.width = W + "px";
     c.style.height = H + "px";
   }
+  // 1장 먼 배경: 파이썬으로 그린 하늘·구름·유달산·먼 갯벌을 3D 뒤의 배경 그림으로 깐다(?flat 이면 쓰지 않는다)
+  const BK = { img: {}, n: 0, ready: false, c: null, x: null, tex: null, f: 0 };
+  if (!/[?&]flat\b/.test(location.search) && typeof Image !== "undefined") {
+    const sv = (document.querySelector('script[src*="draw3d.js"]') || {}).src || "",
+      v = (sv.match(/\?v=([^&]+)/) || [])[1] || "0";
+    fetch("art/ch1/meta.json?v=" + v)
+      .then((q) => q.json())
+      .then((m) => {
+        BK.meta = m;
+        const ks = ["clouds", "hills", "flats_far", "flats_mid"].flatMap((k) => [k + "_dusk", k + "_night"]);
+        for (const k of ks) {
+          const im = new Image();
+          im.onload = () => {
+            if (++BK.n === ks.length) BK.ready = true;
+          };
+          im.src = "art/ch1/" + m[k].file + "?v=" + v;
+          BK.img[k] = im;
+        }
+      })
+      .catch(() => {});
+  }
+  const hzV = new T.Vector3();
+  function drawBack(cx, nk) {
+    const cw = 1024,
+      chh = Math.round((cw * WH) / VW);
+    if (!BK.c || BK.c.height !== chh) {
+      BK.c = document.createElement("canvas");
+      BK.c.width = cw;
+      BK.c.height = chh;
+      BK.x = BK.c.getContext("2d");
+      if (BK.tex) BK.tex.dispose();
+      BK.tex = new T.CanvasTexture(BK.c);
+      BK.tex.colorSpace = T.SRGBColorSpace;
+    }
+    const g = BK.x,
+      k = cw / VW;
+    // 3D의 지평선이 화면 어디에 오는지 재서, 그림의 지평선(HZ)을 거기에 맞춘다
+    hzV.set(cam.position.x, -300, -40000).project(cam);
+    const hz = ((1 - hzV.y) / 2) * WH,
+      ys = clamp((hz - 26) / (HZ - 96), 0.5, 1),
+      Y = (y) => hz + (y - HZ) * ys;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
+    const sk = g.createLinearGradient(0, 0, 0, hz * k);
+    sk.addColorStop(0, mixHex("#1b2342", "#03050b", nk));
+    sk.addColorStop(0.55, mixHex("#6d4a6a", "#0b1426", nk));
+    sk.addColorStop(1, mixHex("#ee9563", "#1d2b44", nk));
+    g.fillStyle = sk;
+    g.fillRect(0, 0, cw, chh);
+    g.fillStyle = mixHex("#4a3e3a", "#111722", nk);
+    g.fillRect(0, hz * k, cw, chh);
+    g.setTransform(k, 0, 0, k, 0, 0);
+    if (nk < 0.7) {
+      const sx = VW * 0.22 - cx * 0.02,
+        sy = hz - 18 * ys + nk * 40 * ys,
+        gl = g.createRadialGradient(sx, sy, 0, sx, sy, 160);
+      gl.addColorStop(0, "rgba(255,214,150," + 0.85 * (1 - nk) + ")");
+      gl.addColorStop(0.15, "rgba(255,170,110," + 0.45 * (1 - nk) + ")");
+      gl.addColorStop(1, "rgba(255,140,100,0)");
+      g.fillStyle = gl;
+      g.fillRect(sx - 160, sy - 160, 320, 320);
+      g.fillStyle = "rgba(255,236,200," + (1 - nk * 1.4) + ")";
+      g.beginPath();
+      g.arc(sx, sy, 11, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (nk > 0.3) {
+      const a = clamp((nk - 0.3) / 0.4, 0, 1);
+      for (let i = 0; i < 70; i++) {
+        const sx = (((i * 131) % 997) / 997) * (VW + 200) - ((cx * 0.01) % 200),
+          sy = ((i * 53) % 181) * (hz / 200) + 4;
+        g.fillStyle = "rgba(230,236,255," + a * (0.3 + 0.5 * Math.abs(Math.sin(time * 0.7 + i))) + ")";
+        g.fillRect(sx, sy, 0.9, 0.9);
+      }
+      const mx = VW * 0.78 - cx * 0.015,
+        my = hz * 0.35;
+      const mg = g.createRadialGradient(mx, my, 0, mx, my, 70);
+      mg.addColorStop(0, "rgba(220,230,255," + 0.35 * a + ")");
+      mg.addColorStop(1, "rgba(220,230,255,0)");
+      g.fillStyle = mg;
+      g.fillRect(mx - 70, my - 70, 140, 140);
+      g.fillStyle = "rgba(244,240,226," + a + ")";
+      g.beginPath();
+      g.arc(mx, my, 9, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (const [name, par] of [
+      ["clouds", 0.04],
+      ["hills", 0.1],
+      ["flats_far", 0.25],
+      ["flats_mid", 0.5],
+    ]) {
+      const a = BK.meta[name + "_dusk"],
+        wU = a.w / a.k,
+        hU = a.h / a.k,
+        off = cx * par;
+      for (let x = Math.floor(off / wU) * wU; x < off + VW + 2; x += wU)
+        for (const [tod, al] of [
+          ["dusk", 1],
+          ["night", nk],
+        ])
+          if (al > 0.01) {
+            g.globalAlpha = al;
+            g.drawImage(BK.img[name + "_" + tod], x - off, Y(a.y0), wU + 0.5, hU * ys);
+          }
+    }
+    g.globalAlpha = 1;
+    BK.tex.needsUpdate = true;
+    return mixHex("#ee9563", "#1d2b44", nk);
+  }
   function draw() {
     const sx = shake > 0 ? (Math.random() - 0.5) * shake * 8 : 0,
       cx = camX + sx,
@@ -1244,10 +1356,23 @@ function init3D() {
     sc.background = bg;
     sc.fog.color.copy(bg);
     sc.fog.density = 0.00034 + 0.00022 * storm;
+    const useBK = BK.ready && ch1 > 0.5 && state !== "epi";
+    for (const o of farCh1) o.visible = !useBK;
+    if (useBK) {
+      drawBack(cx, nk);
+      sc.background = BK.tex;
+      sc.fog.color.set(mixHex("#8c6a68", "#141c2a", nk));
+      sc.fog.density = 0.00042;
+    }
     amb.color.copy(C(C(0x4a5c78, 0x33445f, nk), 0xc8c0b0, dawn));
     amb.intensity = (1.9 - 0.5 * nk) * (1 + 0.9 * dawn) + flash * 2.5;
     moon.color.copy(C(0x9fb8e0, 0xffd9a0, dawn));
     moon.intensity = 2.6 - 0.5 * nk + 1.2 * dawn - 0.8 * storm;
+    if (useBK) {
+      // 그림 하늘의 노을빛에 맞춰 땅에 떨어지는 빛도 데운다
+      amb.color.lerp(new T.Color(0x9a7486), (1 - nk) * 0.55);
+      moon.color.lerp(new T.Color(0xffb08a), (1 - nk) * 0.6);
+    }
     moon.position.set(tx + 420, 620, 460);
     moon.target.position.set(tx, -250, 0);
     stars.material.opacity = (0.3 + 0.6 * nk) * (1 - dawn) * (1 - storm * 0.8);
@@ -1255,7 +1380,8 @@ function init3D() {
     moonM.material.opacity = clamp((nk - 0.25) * 2.5, 0, 1) * (1 - dawn) * (1 - storm);
     sunM.position.set(tx + 1900, -250 - nk * 700 + dawn * 0, -7400);
     sunM.material.opacity = 1 - dawn;
-    sunM.visible = nk < 0.9;
+    sunM.visible = nk < 0.9 && !useBK;
+    moonM.visible = stars.visible = !useBK;
     duskG.position.x = dawnG.position.x = tx;
     duskG.material.opacity = (0.5 - 0.3 * nk) * (1 - dawn);
     dawnG.material.opacity = dawn;
