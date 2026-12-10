@@ -1560,7 +1560,7 @@ function renderTail() {
     ctx.fillText(isTouch ? "화면을 누르면 시작합니다" : "아무 키나 누르면 시작합니다", W / 2, H * 0.4 + fs * 1.1);
     ctx.font = "13px system-ui,sans-serif";
     ctx.fillStyle = "rgba(236,229,210,.5)";
-    ctx.fillText(isTouch ? "◀ ▶ 이동 · 점프 · 잡기" : "← → 이동 · ↑/스페이스 점프 · Shift 잡기", W / 2, H * 0.4 + fs * 1.9);
+    ctx.fillText(isTouch ? "◀ ▶ 이동 · 점프 · 잡기" : "← → 이동 · ↑/스페이스 점프 · Ctrl 잡기", W / 2, H * 0.4 + fs * 1.9);
     if (H > W) ctx.fillText("가로로 돌리면 더 넓게 보여요", W / 2, H * 0.4 + fs * 1.9 + 22);
     ctx.font = "15px system-ui,sans-serif";
     ctx.fillStyle = "rgba(236,229,210,.9)";

@@ -246,6 +246,8 @@ const km = {
   ArrowUp: "jump",
   KeyW: "jump",
   Space: "jump",
+  ControlLeft: "grab", // 잡기는 Ctrl(2026-12-10). Shift·E·X도 그대로 된다
+  ControlRight: "grab",
   ShiftLeft: "grab",
   ShiftRight: "grab",
   KeyE: "grab",
