@@ -47,8 +47,18 @@ def arr(img):
     return a[..., :3], a[..., 3]
 
 
-def strokes(img, n, length, width, color_fn, angle=0.0, angle_jit=0.4, mask=None, wrapx=True, alpha=(0.08, 0.25), curve=0.0):
-    """붓질: 길쭉한 획을 겹쳐 찍는다. color_fn(x,y) -> (r,g,b) 0~1."""
+def strokes(img, n, length, width, color_fn, angle=0.0, angle_jit=0.4, mask=None, wrapx=True, alpha=(0.08, 0.25), curve=0.0, keep_alpha=False):
+    """붓질: 길쭉한 획을 겹쳐 찍는다. color_fn(x,y) -> (r,g,b) 0~1.
+    keep_alpha: 투명한 그림(RGBA)에 획을 얹되 그림의 모양(알파)은 그대로 둔다.
+    (그냥 그리면 획이 닿은 자리의 알파가 획의 옅은 알파로 바뀌어 구멍이 난다. 배경 그림은 이 구멍 난 결로 이미 맞춰 두어 기본값은 예전 그대로)"""
+    if keep_alpha and img.mode == "RGBA":
+        layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        strokes(layer, n, length, width, color_fn, angle, angle_jit, mask, wrapx, alpha, curve)
+        a0 = img.getchannel("A")
+        comp = Image.alpha_composite(img, layer)
+        comp.putalpha(a0)
+        img.paste(comp, (0, 0))
+        return img
     W, H = img.size
     d = ImageDraw.Draw(img, "RGBA")
     for _ in range(n):

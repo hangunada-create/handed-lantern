@@ -390,8 +390,8 @@ def kid():
 
     def cloth_tex(col):
         def f(img, m):
-            strokes(img, 70, 14, 2.4, lambda x, y: hexc(col) * 1.35, angle=1.3, angle_jit=0.5, mask=m, wrapx=False, alpha=(0.06, 0.16))
-            strokes(img, 70, 14, 2.4, lambda x, y: hexc(col) * 0.55, angle=1.3, angle_jit=0.5, mask=m, wrapx=False, alpha=(0.06, 0.18))
+            strokes(img, 70, 14, 2.4, lambda x, y: hexc(col) * 1.35, angle=1.3, angle_jit=0.5, mask=m, wrapx=False, alpha=(0.06, 0.16), keep_alpha=True)
+            strokes(img, 70, 14, 2.4, lambda x, y: hexc(col) * 0.55, angle=1.3, angle_jit=0.5, mask=m, wrapx=False, alpha=(0.06, 0.18), keep_alpha=True)
 
         return f
 
@@ -454,7 +454,7 @@ def kid():
     ts = shade_mask(towel, (-0.3, -0.9), 4)
     trgb = trgb * (1 + 0.25 * ts[..., None]) * (1 - 0.45 * edge_dark(towel, 1.4)[..., None])
     timg = to_img(trgb, towel)
-    strokes(timg, 30, 30, 1.2, lambda x, y: hexc("#9a968c"), angle=-0.15, angle_jit=0.1, mask=towel, wrapx=False, alpha=(0.25, 0.5), curve=0.3)
+    strokes(timg, 30, 30, 1.2, lambda x, y: hexc("#9a968c"), angle=-0.15, angle_jit=0.1, mask=towel, wrapx=False, alpha=(0.25, 0.5), curve=0.3, keep_alpha=True)
     img = Image.alpha_composite(img, timg)
     d = ImageDraw.Draw(img, "RGBA")
     d.ellipse([0.6 * CK, 4.2 * CK, 2.4 * CK, 6.0 * CK], fill=(226, 220, 206, 255), outline=(110, 104, 96, 220))  # 매듭
@@ -501,7 +501,7 @@ def adult():
     img = Image.alpha_composite(img, to_img(rgb, face))
     hair = poly_mask(W, H, [(1.8 * CK, 6.6 * CK), (2.0 * CK, 3.0 * CK), (4.6 * CK, 1.4 * CK), (8.4 * CK, 1.4 * CK), (10.4 * CK, 3.2 * CK), (9.6 * CK, 4.0 * CK), (6.4 * CK, 3.6 * CK), (5.2 * CK, 6.0 * CK), (4.0 * CK, 9.0 * CK), (2.4 * CK, 9.2 * CK)])
     himg = to_img(np.zeros((H, W, 3)) + hexc("#151216"), hair)
-    strokes(himg, 30, 12, 1.0, lambda x, y: hexc("#3a3440"), angle=-0.4, angle_jit=0.3, mask=hair, wrapx=False, alpha=(0.2, 0.4))
+    strokes(himg, 30, 12, 1.0, lambda x, y: hexc("#3a3440"), angle=-0.4, angle_jit=0.3, mask=hair, wrapx=False, alpha=(0.2, 0.4), keep_alpha=True)
     img = Image.alpha_composite(img, himg)
     d = ImageDraw.Draw(img, "RGBA")
     d.ellipse([4.3 * CK, 6.2 * CK, 5.6 * CK, 7.9 * CK], fill=(200, 146, 112, 255), outline=(130, 88, 66, 255))

@@ -1046,7 +1046,7 @@ function init3D() {
     KS.tex = new T.CanvasTexture(KS.c);
     KS.tex.colorSpace = T.SRGBColorSpace;
     const sm = (tex) =>
-      new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, color: 0xb4b4b4, emissive: 0xffffff, emissiveIntensity: 0.26, transparent: true, alphaTest: 0.35, side: T.DoubleSide, roughness: 1, metalness: 0 });
+      new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, color: 0xb4b4b4, emissive: 0xffffff, emissiveIntensity: 0.26, transparent: true, alphaTest: 0.02, side: T.DoubleSide, roughness: 1, metalness: 0 });
     const dm = (tex) => new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tex, alphaTest: 0.5 });
     KS.sm = sm;
     KS.dm = dm;
@@ -1056,6 +1056,7 @@ function init3D() {
     KS.mesh.visible = false;
     sc.add(KS.mesh);
   }
+  if (/[?&]dbg\b/.test(location.search)) window.__KS = KS;
   const kidReady = () => typeof PAINT !== "undefined" && PAINT.ready && PAINT.img.ad_head && !/[?&]box\b/.test(location.search);
   // 3D 아이가 하던 몸짓(오르기·매달리기·당기기·붙잡기)을 그림 아이의 관절로 옮긴다
   function kidPose3() {
@@ -1110,20 +1111,66 @@ function init3D() {
     }
     return Q;
   }
+  // 꿈의 문을 지날 때: 문 선 너머로 들어간 몸은 보이지 않고, 나오는 문에서는 몸이 문에서 빠져나온다
+  function doorCut() {
+    if (!lantern.held) return null;
+    const c = p.x + 7,
+      f = p.y + p.h,
+      dir = p.vx > 1 ? 1 : p.vx < -1 ? -1 : p.face;
+    for (const d of DOORS)
+      for (const [X, Y] of [
+        [d.ax, d.ay],
+        [d.bx, d.by],
+      ])
+        if (Math.abs(c - X) < 16 && Math.abs(f - Y) < 6) {
+          const side = Math.abs(c - X) < 0.5 ? -dir : c < X ? 1 : -1; // 가릴 쪽: 1이면 X보다 오른쪽
+          return [X, side, Math.abs(c - X)];
+        }
+    return null;
+  }
   function drawKidSprite() {
-    const g = KS.x;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, 384, 384);
-    g.setTransform(8, 0, 0, 8, 24 * 8, 40 * 8);
+    if (!KS.t) {
+      KS.t = document.createElement("canvas");
+      KS.t.width = KS.t.height = 384;
+    }
+    const t = KS.t.getContext("2d");
+    t.setTransform(1, 0, 0, 1, 0, 0);
+    t.clearRect(0, 0, 384, 384);
+    t.setTransform(8, 0, 0, 8, 24 * 8, 40 * 8);
     const q = (p.land > 0 ? p.land / 0.14 : 0) * 0.08;
-    g.scale(1 + q, 1 - q);
-    PCX = g;
+    t.scale(1 + q, 1 - q);
+    PCX = t;
     PAINT.set = AGE >= 2 ? "ad_" : "kid_";
     try {
       drawKidRig(kidPose3());
     } finally {
       PCX = null;
       PAINT.set = "kid_";
+    }
+    // 바탕에 묻히지 않게 둘레에 옅은 어둠을 두른다
+    const g = KS.x;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, 384, 384);
+    g.filter = "drop-shadow(0 0 2px rgba(10,8,14,0.9))";
+    g.drawImage(KS.t, 0, 0);
+    g.filter = "none";
+    const cut = (KS.cut = doorCut());
+    if (cut) {
+      const k = AGESC[AGE] || 1,
+        [X, side] = cut,
+        u = 24 + ((X - (p.x + 7)) / k) * p.face, // 문 선이 그림의 어느 세로줄인지
+        right = side * p.face > 0, // 그림에서 지울 쪽
+        px = u * 8,
+        gr = g.createLinearGradient(px - 6, 0, px + 6, 0);
+      gr.addColorStop(0, right ? "rgba(0,0,0,0)" : "rgba(0,0,0,1)");
+      gr.addColorStop(1, right ? "rgba(0,0,0,1)" : "rgba(0,0,0,0)");
+      g.globalCompositeOperation = "destination-out";
+      g.fillStyle = gr;
+      g.fillRect(px - 6, 0, 12, 384);
+      g.fillStyle = "#000";
+      if (right) g.fillRect(px + 6, 0, 384, 384);
+      else g.fillRect(0, 0, Math.max(0, px - 6), 384);
+      g.globalCompositeOperation = "source-over";
     }
     KS.tex.needsUpdate = true;
   }
@@ -2100,6 +2147,12 @@ function init3D() {
       drawKidSprite();
       const k = AGESC[AGE] || 1;
       KS.mesh.position.set(hero.g.position.x, hero.g.position.y + 16 * k, hero.g.position.z);
+      // 꿈의 문: 문 가까이 가면 문틀 안쪽(뒤)으로 들어서며 어둠 속으로 사라지고, 나오는 문에서는 문틀 안에서 걸어 나온다
+      const dc = KS.cut ? clamp(KS.cut[2] / 15, 0, 1) : 1;
+      KS.mesh.position.z -= 21 * (1 - dc);
+      KS.mesh.material.opacity = clamp((dc - 0.12) / 0.7, 0, 1);
+      if (KS.c0 == null) KS.c0 = KS.mesh.material.color.r;
+      KS.mesh.material.color.setScalar(KS.c0 * (0.35 + 0.65 * dc));
       KS.mesh.scale.set(p.face * k, k, 1);
       KS.mesh.visible = true;
       hero.g.visible = false;
