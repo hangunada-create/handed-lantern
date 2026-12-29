@@ -7,22 +7,30 @@ const PAINT = { set: "kid_", on: typeof location !== "undefined" && /[?&]paint\b
 (function loadPaint() {
   if (typeof Image === "undefined" || /[?&](flat|2d)\b/.test(location.search)) return; // 아이 그림은 3D에서도 쓴다. 2D 그림판으로 그리는 것은 ?paint 로만
   const v = ((document.currentScript && document.currentScript.src.match(/\?v=([^&]+)/)) || [])[1] || "0";
-  fetch("art/ch1/meta.json?v=" + v)
+  const job = fetch("art/ch1/meta.json?v=" + v)
     .then((r) => r.json())
     .then((m) => {
       PAINT.meta = m;
       const keys = Object.keys(m);
       let n = 0;
-      for (const k of keys) {
-        const im = new Image();
-        im.onload = () => {
-          if (++n === keys.length) PAINT.ready = true;
-        };
-        im.src = "art/ch1/" + m[k].file + "?v=" + v;
-        PAINT.img[k] = im;
-      }
+      return Promise.all(
+        keys.map(
+          (k) =>
+            new Promise((ok) => {
+              const im = new Image();
+              im.onload = () => {
+                if (++n === keys.length) PAINT.ready = true;
+                ok();
+              };
+              im.onerror = ok;
+              im.src = "art/ch1/" + m[k].file + "?v=" + v;
+              PAINT.img[k] = im;
+            }),
+        ),
+      );
     })
     .catch(() => {});
+  HL_WAIT.push(job);
 })();
 function paintNow() {
   return PAINT.on && PAINT.ready && state !== "epi" && camX + VW * 0.5 < 4560 && camX > -700;

@@ -78,7 +78,7 @@ function init3D() {
         [M.white, "towel", "towel"],
         [M.shell, "rock", "rock"],
       ];
-    fetch("art/tex/meta.json?v=" + v)
+    const job = fetch("art/tex/meta.json?v=" + v)
       .then((r) => r.json())
       .then((meta) => {
         const ld = new T.TextureLoader(),
@@ -107,7 +107,7 @@ function init3D() {
           [M.steel, "rock", "rock", [0.202, 0.238, 0.246]],
           [M.dark, "rock", "rock", [0.202, 0.238, 0.246]],
         ); // 펄 윗면(꼭짓점 색이 있는 면): 무늬는 밝기만 얹는다
-        for (const [m, top, side, tint] of want)
+        return Promise.all(want.map(([m, top, side, tint]) =>
           Promise.all([get(top), get(side)].concat(PBN || PBR ? [get(top, 1), get(side, 1)] : [])).then(([tt, ts, nt, ns]) => {
             m.onBeforeCompile = (sh) => {
               sh.uniforms.tTop = { value: tt };
@@ -160,9 +160,11 @@ function init3D() {
             };
             m.customProgramCacheKey = () => "tri-" + top + "-" + side + (m === M.rock ? "-r" : "") + (PBQ ? "-b" : "") + (nt ? "-p" + PBN + PBR : "") + (tint ? "-t" : "");
             m.needsUpdate = true;
-          });
+          }).catch(() => {}),
+        ));
       })
       .catch(() => {});
+    HL_WAIT.push(job);
   })();
   const add = (geo, m, x, y, z, par, noShadow) => {
     const o = new T.Mesh(geo, m);
@@ -1613,12 +1615,13 @@ function init3D() {
             ),
           ),
         );
-    Promise.all([
+    const job = Promise.all([
       load("art/ch1/", () => ["clouds", "hills", "flats_far", "flats_mid"].flatMap((k) => [k + "_dusk", k + "_night"]).concat(["hills_dawn", "flats_far_dawn", "flats_mid_dawn"])),
       load("art/bg/", (m) => Object.keys(m)),
     ])
       .then(() => (BK.ready = true))
       .catch(() => {});
+    HL_WAIT.push(job);
   }
   // 장면: 하늘 빛깔(위·가운데·지평선), 겹(그림 이름, 따라오는 빠르기), 안개 빛, 해·달·별
   const SCN = {

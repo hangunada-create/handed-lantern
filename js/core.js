@@ -253,6 +253,9 @@ const km = {
   KeyE: "grab",
   KeyX: "grab",
 };
+// 첫 화면 전에 다 와 있어야 하는 것들(질감·배경·아이 그림·글꼴). 다 올 때까지 js/main.js가 어두운 화면에 등불빛만 보여 준다
+const HL_WAIT = [];
+let HL_OK = true;
 let isTouch = false;
 try {
   isTouch = matchMedia("(pointer:coarse)").matches;
@@ -261,6 +264,7 @@ const touchEl = document.getElementById("touch");
 if (isTouch) touchEl.style.display = "block";
 function anyInput(k) {
   initAudio();
+  if (!HL_OK) return true; // 아직 불러오는 중
   if (state === "title") {
     if (k === "left" || k === "right") {
       startAt((startSel + (k === "right" ? 1 : STARTS.length - 1)) % STARTS.length);
