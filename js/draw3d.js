@@ -2311,9 +2311,137 @@ function init3D() {
       hero.g.visible = false;
     }
     if (M.env) for (const m of [M.puddle, PUD, M.mud, M.mudDeep, M.ground, M.rock, M.hull, M.steel, mudTop]) m.envMapIntensity = m.userData.env0 * (1 - 0.75 * (bkS ? bkS.nk : nk));
-    rn.render(sc, cam);
+    if (LOOK && LOOK.dof) LOOK.render();
+    else rn.render(sc, cam);
     if (AO && aoOn) AO();
+    if (LOOK) LOOK.finish(bkS, dawn);
   }
+  // 장별 색 보정과 피사계 심도 시험(2026-12-29): 주소 끝에 ?look=g(색) 또는 ?look=gd(색+흐림)를 붙일 때만 켜진다. 기본 화면은 그대로
+  const LOOKQ = (location.search.match(/[?&]look=([gd]+)/) || [])[1];
+  const LOOK = !LOOKQ
+    ? null
+    : (() => {
+        // 색: mul 밝은 곳에 곱하는 빛깔, add 어두운 곳에 더하는 빛깔, sat 채도, con 대비, ex 밝기
+        const G = {
+            dusk: { mul: [1.1, 0.99, 0.88], add: [0.02, 0.002, 0.018], sat: 1.18, con: 1.06, ex: 1.03 },
+            ch1n: { mul: [1.0, 0.96, 1.05], add: [0.012, 0.004, 0.022], sat: 1.0, con: 1.05, ex: 1.03 },
+            port: { mul: [1.0, 0.93, 1.02], add: [0.022, 0.006, 0.03], sat: 0.95, con: 1.04, ex: 1.04 },
+            tide: { mul: [0.9, 1.06, 1.12], add: [0, 0.012, 0.02], sat: 0.92, con: 1.12, ex: 1.16 },
+            storm: { mul: [0.97, 1.02, 0.97], add: [0.004, 0.01, 0.008], sat: 0.5, con: 1.12, ex: 1.0 },
+            seanight: { mul: [0.99, 0.98, 1.08], add: [0.008, 0.006, 0.022], sat: 0.9, con: 1.03, ex: 1.06 },
+            dawn: { mul: [1.12, 1.0, 0.84], add: [0.03, 0.014, 0.004], sat: 1.1, con: 1.02, ex: 1.04 },
+          },
+          flat = (o) => [...o.mul, ...o.add, o.sat, o.con, o.ex],
+          mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t),
+          qs = new T.Scene(),
+          qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+          vs = "varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.0,1.0);}",
+          U = { t: { value: null }, px: { value: new T.Vector2() }, mul: { value: new T.Vector3() }, add: { value: new T.Vector3() }, k: { value: new T.Vector3() }, R: { value: 0 } },
+          disk = "for(int i=0;i<28;i++){float f=sqrt((float(i)+0.5)/28.0),a=float(i)*2.39996;vec4 q=texture2D(t,clamp(u+vec2(cos(a),sin(a))*f*R*px,px,1.0-px));",
+          mk = (fs, o) => new T.ShaderMaterial(Object.assign({ uniforms: U, vertexShader: vs, fragmentShader: "varying vec2 u;uniform sampler2D t;uniform vec2 px;uniform vec3 mul;uniform vec3 add;uniform vec3 k;uniform float R;" + fs, depthTest: false, depthWrite: false, toneMapped: false }, o || {})),
+          mBlur = mk("void main(){vec3 s=vec3(0.0);" + disk + "s+=q.rgb;}gl_FragColor=vec4(s/28.0,1.0);}"),
+          mFront = mk("void main(){float s=0.0;" + disk + "s+=q.a;}gl_FragColor=vec4(0.012,0.014,0.02,s/28.0);}", { transparent: true }),
+          mGrade = mk(
+            "void main(){vec3 c=texture2D(t,u).rgb;float l=dot(c,vec3(0.3,0.59,0.11));" +
+              "float w=smoothstep(0.06,0.3,c.r-c.b);" + // 등불처럼 따뜻한 빛은 덜 건드린다
+              "vec3 g=mix(vec3(l),c,k.x)*mix(vec3(1.0),mul,smoothstep(0.0,0.45,l))+add*(1.0-smoothstep(0.0,0.5,l));" +
+              "g=(g-0.22)*k.y+0.22;g=max(g,0.0)*k.z;gl_FragColor=vec4(mix(g,c*mix(1.0,k.z,0.5),w*0.75),1.0);}",
+          ),
+          quad = new T.Mesh(new T.PlaneGeometry(2, 2), mBlur);
+        quad.frustumCulled = false;
+        qs.add(quad);
+        let ft = null,
+          rt = null,
+          cur = null,
+          front = null,
+          x0 = 0;
+        const v2 = new T.Vector2();
+        const grab = () => {
+          const w = Math.round(W * DPR),
+            h = Math.round(WH * S * DPR);
+          if (!ft || ft.image.width !== w || ft.image.height !== h) {
+            if (ft) ft.dispose();
+            ft = new T.FramebufferTexture(w, h);
+            ft.minFilter = ft.magFilter = T.LinearFilter;
+          }
+          v2.set(0, Math.round((H - OY - WH * S) * DPR));
+          rn.copyFramebufferToTexture(v2, ft);
+          U.t.value = ft;
+          U.px.value.set(1 / w, 1 / h);
+        };
+        const blit = (m) => {
+          quad.material = m;
+          const a = rn.autoClear;
+          rn.autoClear = false;
+          rn.render(qs, qc);
+          rn.autoClear = a;
+        };
+        const span = (n, f) => {
+          cam.near = n;
+          cam.far = f;
+          cam.updateProjectionMatrix();
+        };
+        return {
+          dof: LOOKQ.includes("d"),
+          // 먼 곳(길 뒤 갯벌부터 하늘까지)을 먼저 그려 흐리고, 그 위에 길을 또렷하게, 맨 앞 말뚝을 흐리게 얹는다
+          render() {
+            const bg = sc.background;
+            if (!front) {
+              front = [];
+              sc.traverse((o) => o.isMesh && o.material === M.black && front.push(o));
+            }
+            for (const o of front) o.visible = false;
+            span(836, 12000);
+            rn.render(sc, cam);
+            grab();
+            U.R.value = 1.9 * DPR * (W / 844);
+            blit(mBlur);
+            span(20, 836);
+            sc.background = null;
+            rn.autoClear = false;
+            rn.clearDepth();
+            const sh = rn.shadowMap.autoUpdate;
+            rn.shadowMap.autoUpdate = false;
+            rn.render(sc, cam);
+            for (const o of front) o.visible = true;
+            // 맨 앞 말뚝과 줄
+            const w = Math.round((W * DPR) / 2),
+              h = Math.round((WH * S * DPR) / 2);
+            if (!rt) rt = new T.WebGLRenderTarget(w, h);
+            if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
+            for (const o of front) o.layers.set(6);
+            cam.layers.set(6);
+            rn.setRenderTarget(rt);
+            rn.setClearColor(0, 0);
+            rn.clear();
+            rn.render(sc, cam);
+            rn.setRenderTarget(null);
+            rn.setClearColor(0, 1);
+            cam.layers.set(0);
+            for (const o of front) o.layers.set(0);
+            U.t.value = rt.texture;
+            U.px.value.set(1 / w, 1 / h);
+            U.R.value = 2.2 * DPR * (W / 844);
+            blit(mFront);
+            rn.shadowMap.autoUpdate = sh;
+            rn.autoClear = true;
+            sc.background = bg;
+            span(20, 12000);
+          },
+          finish(b, dawn) {
+            if (!LOOKQ.includes("g") || !b) return;
+            let to = b.scene === "ch1" ? mix(flat(G.dusk), flat(G.ch1n), b.nk) : flat(G[b.scene]);
+            if (dawn > 0) to = mix(to, flat(G.dawn), dawn);
+            cur = !cur || Math.abs(camX - x0) > 400 ? to : mix(cur, to, 0.03); // 걸어가면 서서히, 문을 지나 건너뛰면 곧바로
+            x0 = camX;
+            U.mul.value.fromArray(cur, 0);
+            U.add.value.fromArray(cur, 3);
+            U.k.value.fromArray(cur, 6);
+            grab();
+            blit(mGrade);
+          },
+        };
+      })();
   // 폰에서는 처음부터 끄고, 느린 기기에서는 해상도를 낮추기 전에 먼저 끈다(G3.lite)
   let aoOn = !(window.matchMedia && matchMedia("(pointer: coarse)").matches) || /[?&]pbr=/.test(location.search);
   // 맞닿은 자리의 그늘(AO): 깊이만 작은 그림에 한 번 더 그려, 가까이 솟은 것에 둘러싸인 자리를 어둡게 덮는다
