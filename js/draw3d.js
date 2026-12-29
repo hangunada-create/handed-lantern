@@ -57,6 +57,11 @@ function init3D() {
     tealOff: mat(0x3a4648),
     bird: new T.MeshStandardMaterial({ color: 0xf6f4ec, flatShading: true, emissive: 0x8090a8, emissiveIntensity: 0.45, transparent: true }),
   };
+  // 만져질 듯한 겉면 시험(2026-12-29): 주소 끝에 ?pbr 를 붙일 때만. 요철(노멀 맵)·거칠기(러프니스)·맞닿은 자리의 그늘(AO)
+  // ?pbr=n,r,a 처럼 적으면 그 가운데 몇 가지만 켠다(n 요철, r 거칠기, a 그늘)
+  const PBQ = (location.search.match(/[?&]pbr(?:=([nra,]*))?(?:&|$)/) || [null])[0] === null ? null : (location.search.match(/[?&]pbr=([nra,]+)/) || [0, "nra"])[1],
+    PBN = PBQ && PBQ.includes("n") ? 1 : 0,
+    PBR = PBQ && PBQ.includes("r") ? 1 : 0;
   // 질감(2026-12-09): 모양은 3D가 세우고, 겉에는 파이썬으로 만든 무늬(art/tex/)를 입힌다.
   // 세계 좌표에 붙는 삼면 투영이라 모양마다 펼침(UV)을 따로 만들 필요가 없다. 그림을 못 불러오면 예전 단색 그대로다.
   (() => {
@@ -79,14 +84,14 @@ function init3D() {
         const ld = new T.TextureLoader(),
           tex = {},
           an = rn.capabilities.getMaxAnisotropy();
-        const get = (k) =>
-          tex[k] ||
-          (tex[k] = new Promise((ok, no) =>
+        const get = (k, nr) =>
+          tex[k + (nr || "")] ||
+          (tex[k + (nr || "")] = new Promise((ok, no) =>
             ld.load(
-              "art/tex/" + meta[k].file + "?v=" + v,
+              "art/tex/" + (nr ? k + "_n.jpg" : meta[k].file) + "?v=" + v,
               (t) => {
                 t.wrapS = t.wrapT = T.RepeatWrapping;
-                t.colorSpace = T.SRGBColorSpace;
+                t.colorSpace = nr ? T.NoColorSpace : T.SRGBColorSpace;
                 t.anisotropy = an;
                 ok(t);
               },
@@ -94,8 +99,9 @@ function init3D() {
               no,
             ),
           ));
-        for (const [m, top, side] of want)
-          Promise.all([get(top), get(side)]).then(([tt, ts]) => {
+        if (PBQ) want.push([mudTop, "mud", "mud", 1]); // 펄 윗면(꼭짓점 색이 있는 면): 무늬는 밝기만 얹는다
+        for (const [m, top, side, tint] of want)
+          Promise.all([get(top), get(side)].concat(PBN || PBR ? [get(top, 1), get(side, 1)] : [])).then(([tt, ts, nt, ns]) => {
             m.onBeforeCompile = (sh) => {
               sh.uniforms.tTop = { value: tt };
               sh.uniforms.tSide = { value: ts };
@@ -116,10 +122,24 @@ function init3D() {
                   "#include <map_fragment>",
                   "{vec3 nn=abs(normalize(vTN));nn=pow(nn,vec3(6.0));nn/=(nn.x+nn.y+nn.z);" +
                     "vec3 ta=texture2D(tSide,vTW.zy*sSide).rgb;vec3 tb=mix(texture2D(tSide,vTW.xz*sSide).rgb,texture2D(tTop,vTW.xz*sTop).rgb,step(0.0,vTN.y));vec3 tc=texture2D(tSide,vTW.xy*sSide).rgb;" +
-                    "diffuseColor.rgb=ta*nn.x+tb*nn.y+tc*nn.z;}",
+                    "diffuseColor.rgb=ta*nn.x+tb*nn.y+tc*nn.z;" + (tint ? "diffuseColor.rgb=pow(diffuseColor.rgb/vec3(0.112,0.089,0.065),vec3(0.72));" : "") + "}",
                 );
+              if (nt) {
+                sh.uniforms.nTop = { value: nt };
+                sh.uniforms.nSide = { value: ns };
+                sh.fragmentShader = sh.fragmentShader
+                  .replace("uniform sampler2D tTop;", "uniform sampler2D nTop;uniform sampler2D nSide;uniform sampler2D tTop;")
+                  .replace(
+                    "#include <roughnessmap_fragment>",
+                    "#include <roughnessmap_fragment>\nvec3 pD=vec3(0.0);{vec3 nn=abs(normalize(vTN));nn=pow(nn,vec3(6.0));nn/=(nn.x+nn.y+nn.z);" +
+                      "vec3 na=texture2D(nSide,vTW.zy*sSide).rgb;vec3 nb=mix(texture2D(nSide,vTW.xz*sSide).rgb,texture2D(nTop,vTW.xz*sTop).rgb,step(0.0,vTN.y));vec3 nc=texture2D(nSide,vTW.xy*sSide).rgb;" +
+                      (PBR ? "roughnessFactor=clamp(na.b*nn.x+nb.b*nn.y+nc.b*nn.z,0.08,1.0);" : "") +
+                      "na=na*2.0-1.0;nb=nb*2.0-1.0;nc=nc*2.0-1.0;pD=vec3(0.0,na.y,na.x)*nn.x+vec3(nb.x,0.0,nb.y)*nn.y+vec3(nc.x,nc.y,0.0)*nn.z;}",
+                  )
+                  .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>" + (PBN ? "\nnormal=normalize(normal+mat3(viewMatrix)*pD*1.25);" : ""));
+              }
             };
-            m.customProgramCacheKey = () => "tri-" + top + "-" + side;
+            m.customProgramCacheKey = () => "tri-" + top + "-" + side + (nt ? "-p" + PBN + PBR : "") + (tint || "");
             m.needsUpdate = true;
           });
       })
@@ -161,6 +181,27 @@ function init3D() {
     setSeg(o, x1, y1, x2, y2, z);
     return o;
   };
+  // 젖은 면이 비출 하늘(?pbr=r): 노을에서 바다까지의 색 띠 하나. 이것이 없으면 번들거리는 면이 까맣게 보인다
+  if (PBR) {
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 128;
+    const g = c.getContext("2d"),
+      l = g.createLinearGradient(0, 0, 0, 128);
+    for (const [k, v] of [[0, "#232a44"], [0.3, "#3d3e5a"], [0.44, "#5d566e"], [0.5, "#8a6f74"], [0.52, "#3a3234"], [1, "#1c1816"]]) l.addColorStop(k, v);
+    g.fillStyle = l;
+    g.fillRect(0, 0, 64, 128);
+    const t = new T.CanvasTexture(c);
+    t.mapping = T.EquirectangularReflectionMapping;
+    t.colorSpace = T.SRGBColorSpace;
+    const env = new T.PMREMGenerator(rn).fromEquirectangular(t).texture;
+    for (const [m, k] of [[M.puddle, 1], [M.mud, 0.5], [M.mudDeep, 0.4], [M.ground, 0.35], [M.rock, 0.3]]) {
+      m.envMap = env;
+      m.envMapIntensity = m.userData.env0 = k;
+    }
+    M.puddle.color.set(0x6f7c90);
+    M.env = env;
+  }
   // 빛
   const amb = new T.AmbientLight(0x3a4c6c, 1.2);
   sc.add(amb);
@@ -357,6 +398,10 @@ function init3D() {
   // 펄
   const mudHoles = [];
   const mudTop = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.2, metalness: 0.28 });
+  if (M.env) {
+    mudTop.envMap = M.env;
+    mudTop.envMapIntensity = mudTop.userData.env0 = 0.5;
+  }
   for (const m of MUDS) {
     gbox(m.x, 303.6, m.w, 21.3, -45, 210, swal(m) ? M.mudDeep : M.mud);
     {
@@ -2157,8 +2202,97 @@ function init3D() {
       KS.mesh.visible = true;
       hero.g.visible = false;
     }
+    if (M.env) for (const m of [M.puddle, M.mud, M.mudDeep, M.ground, M.rock, mudTop]) m.envMapIntensity = m.userData.env0 * (1 - 0.75 * (bkS ? bkS.nk : nk));
     rn.render(sc, cam);
+    if (AO) AO();
   }
+  // 맞닿은 자리의 그늘(AO, ?pbr): 깊이만 작은 그림에 한 번 더 그려, 가까이 솟은 것에 둘러싸인 자리를 어둡게 덮는다
+  const AO =
+    PBQ && PBQ.includes("a")
+      ? (() => {
+          const rt = new T.WebGLRenderTarget(4, 4, { depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType), minFilter: T.NearestFilter, magFilter: T.NearestFilter }),
+            dm = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide }),
+            qs = new T.Scene(),
+            qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+            r2 = new T.WebGLRenderTarget(4, 4, { depthBuffer: false }),
+            U = { lp: { value: new T.Vector3() }, ao: { value: r2.texture }, pass: { value: 0 }, d: { value: rt.depthTexture }, px: { value: new T.Vector2() }, P: { value: new T.Vector4() }, nf: { value: new T.Vector2() } },
+            q = new T.Mesh(
+              new T.PlaneGeometry(2, 2),
+              new T.ShaderMaterial({
+                uniforms: U,
+                depthTest: false,
+                depthWrite: false,
+                transparent: true,
+                blending: T.CustomBlending,
+                blendSrc: T.DstColorFactor,
+                blendDst: T.ZeroFactor,
+                blendSrcAlpha: T.ZeroFactor,
+                blendDstAlpha: T.OneFactor,
+                vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.0,1.0);}",
+                fragmentShader:
+                  "varying vec2 u;uniform sampler2D d;uniform sampler2D ao;uniform float pass;uniform vec2 px;uniform vec4 P;uniform vec2 nf;uniform vec3 lp;" +
+                  "vec3 vp(vec2 c){c=(floor(c/px)+0.5)*px;float z=texture2D(d,c).x;float vz=nf.x*nf.y/((nf.y-nf.x)*z-nf.y);vec2 n=c*2.0-1.0;return vec3((n.x+P.z)*-vz/P.x,(n.y+P.w)*-vz/P.y,vz);}" +
+                  "void main(){if(pass>0.5){float s=0.0;for(int i=0;i<4;i++)for(int j=0;j<4;j++)s+=texture2D(ao,u+(vec2(float(i),float(j))-1.5)*px).r;gl_FragColor=vec4(vec3(s/16.0),1.0);return;}vec3 p=vp(u);if(-p.z>4000.0){gl_FragColor=vec4(1.0);return;}" +
+                  "vec3 a=vp(u+vec2(px.x,0.0))-p,b=p-vp(u-vec2(px.x,0.0)),c=vp(u+vec2(0.0,px.y))-p,e=p-vp(u-vec2(0.0,px.y));" +
+                  "vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(e.z)?c:e));" +
+                  "float R=26.0,rot=(mod(gl_FragCoord.x,4.0)*4.0+mod(gl_FragCoord.y,4.0))*0.3927,s=0.0;" +
+                  "vec2 sc=vec2(P.x,P.y)*R/-p.z*0.5;" +
+                  "for(int i=0;i<20;i++){float f=(float(i)+0.5)/20.0,t=float(i)*2.39996+rot;vec3 v=vp(u+vec2(cos(t),sin(t))*sc*f)-p;float l=length(v)+0.001;" +
+                  "s+=max(0.0,dot(n,v)/l-0.12)*smoothstep(R*1.6,R*0.4,l);}" +
+                  "float k=clamp(1.0-s/20.0*2.6,0.25,1.0);k=mix(k,1.0,smoothstep(1500.0,4000.0,-p.z));k=mix(1.0,k,smoothstep(16.0,80.0,distance(p,lp)));gl_FragColor=vec4(vec3(k),1.0);}",
+              }),
+            );
+          q.frustumCulled = false;
+          qs.add(q);
+          return () => {
+            const w = Math.max(2, Math.round(W * DPR * 0.75)),
+              h = Math.max(2, Math.round(WH * S * DPR * 0.75)),
+              hid = [];
+            if (rt.width !== w || rt.height !== h) {
+              rt.setSize(w, h);
+              r2.setSize(w, h);
+            }
+            sc.traverseVisible((o) => {
+              if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !(o.isMesh && !o.material.transparent && !o.material.wireframe && o.material.depthWrite && !(o.material.emissiveIntensity > 1.5))) hid.push(o);
+            });
+            // 비치는 것(물, 빛기둥, 그림 아이)은 깊이에서 뺀다. 자식까지 숨지 않게 층(layer)만 옮긴다
+            for (const o of hid) o.layers.set(5);
+            const bg = sc.background,
+              sh = rn.shadowMap.autoUpdate;
+            sc.background = null;
+            sc.overrideMaterial = dm;
+            rn.shadowMap.autoUpdate = false;
+            rn.setRenderTarget(rt);
+            rn.clear();
+            rn.render(sc, cam);
+            rn.setRenderTarget(null);
+            rn.shadowMap.autoUpdate = sh;
+            sc.overrideMaterial = null;
+            sc.background = bg;
+            for (const o of hid) o.layers.set(0);
+            const e = cam.projectionMatrix.elements;
+            U.P.value.set(e[0], e[5], e[8], e[9]);
+            U.nf.value.set(cam.near, cam.far);
+            U.px.value.set(1 / w, 1 / h);
+            U.lp.value.copy(lampL.position).applyMatrix4(cam.matrixWorldInverse); // 등불 곁은 빛이 바로 닿으니 그늘지지 않는다
+            // 그늘을 재서(1) 흐리게 펴며 화면에 곱한다(2)
+            q.material.blending = T.NoBlending;
+            U.pass.value = 0;
+            U.ao.value = null;
+            rn.setRenderTarget(r2);
+            rn.setScissorTest(false);
+            rn.render(qs, qc);
+            rn.setRenderTarget(null);
+            rn.setScissorTest(true);
+            q.material.blending = T.CustomBlending;
+            U.pass.value = 1;
+            U.ao.value = r2.texture;
+            rn.autoClear = false;
+            rn.render(qs, qc);
+            rn.autoClear = true;
+          };
+        })()
+      : null;
   G3 = { draw, resize: resize3, info: () => rn.info };
   resize3();
 }
