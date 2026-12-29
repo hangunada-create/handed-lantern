@@ -2316,8 +2316,8 @@ function init3D() {
     if (AO && aoOn) AO();
     if (LOOK) LOOK.finish(bkS, dawn);
   }
-  // 장별 색 보정과 피사계 심도 시험(2026-12-29): 주소 끝에 ?look=g(색) 또는 ?look=gd(색+흐림)를 붙일 때만 켜진다. 기본 화면은 그대로
-  const LOOKQ = (location.search.match(/[?&]look=([gd]+)/) || [])[1];
+  // 장별 색 보정(2026-12-29, 기본 화면). ?nolook 는 보정 없이, ?look=gd 는 시험해 본 흐림(피사계 심도)까지 본다
+  const LOOKQ = /[?&](flat|nolook)\b/.test(location.search) ? null : (location.search.match(/[?&]look=([gd]+)/) || [0, "g"])[1];
   const LOOK = !LOOKQ
     ? null
     : (() => {
@@ -2344,8 +2344,10 @@ function init3D() {
           mGrade = mk(
             "void main(){vec3 c=texture2D(t,u).rgb;float l=dot(c,vec3(0.3,0.59,0.11));" +
               "float w=smoothstep(0.06,0.3,c.r-c.b);" + // 등불처럼 따뜻한 빛은 덜 건드린다
-              "vec3 g=mix(vec3(l),c,k.x)*mix(vec3(1.0),mul,smoothstep(0.0,0.45,l))+add*(1.0-smoothstep(0.0,0.5,l));" +
-              "g=(g-0.22)*k.y+0.22;g=max(g,0.0)*k.z;gl_FragColor=vec4(mix(g,c*mix(1.0,k.z,0.5),w*0.75),1.0);}",
+              "vec3 g=mix(vec3(l),c,k.x)*mix(vec3(1.0),mul,smoothstep(0.0,0.45,l)*(1.0-R*smoothstep(0.5,0.75,l)))+add*(1.0-smoothstep(0.0,0.5,l));" +
+              "g=(g-0.22)*k.y+0.22;g=max(g,0.0)*k.z;g=mix(g,c,w*0.75);" +
+              // 이미 밝은 곳(등불 둘레)은 원래 밝기를 넘지 않게 눌러 하얗게 뜨지 않게 한다
+              "float g1=dot(g,vec3(0.3,0.59,0.11));g*=mix(1.0,min(1.0,l*0.97/max(g1,0.001)),smoothstep(0.35,0.65,l)*R);gl_FragColor=vec4(g,1.0);}",
           ),
           quad = new T.Mesh(new T.PlaneGeometry(2, 2), mBlur);
         quad.frustumCulled = false;
@@ -2429,14 +2431,15 @@ function init3D() {
             span(20, 12000);
           },
           finish(b, dawn) {
-            if (!LOOKQ.includes("g") || !b) return;
-            let to = b.scene === "ch1" ? mix(flat(G.dusk), flat(G.ch1n), b.nk) : flat(G[b.scene]);
+            if (!LOOKQ.includes("g") || (!b && state !== "epi")) return;
+            let to = !b ? flat(G.dawn) : b.scene === "ch1" ? mix(flat(G.dusk), flat(G.ch1n), b.nk) : flat(G[b.scene]);
             if (dawn > 0) to = mix(to, flat(G.dawn), dawn);
             cur = !cur || Math.abs(camX - x0) > 400 ? to : mix(cur, to, 0.03); // 걸어가면 서서히, 문을 지나 건너뛰면 곧바로
             x0 = camX;
             U.mul.value.fromArray(cur, 0);
             U.add.value.fromArray(cur, 3);
             U.k.value.fromArray(cur, 6);
+            U.R.value = b ? 1 - dawn : 0; // 밤에는 밝은 곳(등불 둘레, 아이)의 빛깔을 지키고, 새벽에는 통째로 물들인다
             grab();
             blit(mGrade);
           },
