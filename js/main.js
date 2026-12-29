@@ -20,7 +20,7 @@ function frame(now) {
   if (emaD > 0.024 && DPRCAP > 1) {
     slowT += d;
     if (slowT > 1.5) {
-      DPRCAP -= 0.5;
+      if (!(G3 && G3.lite && G3.lite())) DPRCAP -= 0.5; // 그늘(AO)을 먼저 끄고, 그래도 느리면 해상도를 낮춘다
       slowT = 0;
       emaD = 0.016;
       resize();

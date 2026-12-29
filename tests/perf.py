@@ -17,7 +17,7 @@ async def main():
                 await cdp.send('Emulation.setCPUThrottlingRate',{'rate':rate});await pg.goto(URL);await pg.wait_for_function("window.HL_READY>0");v.append(await pg.evaluate("HL_READY"));await pg.close()
             out[name]=sorted(v)[1]
         pg=await br.new_page(viewport={'width':844,'height':390});await pg.goto(URL);await pg.wait_for_function("window.HL_READY>0")
-        await pg.evaluate("window.requestAnimationFrame=()=>0;0")
+        await pg.evaluate("window.requestAnimationFrame=()=>0;G3.lite&&G3.lite();0") # 그늘(AO)을 끄고 장면 한 번 그리는 부담만 센다
         out['tick_ms']=round(await pg.evaluate("(()=>{startAt(STARTS.findIndex(e=>e.ord===9));state='play';keys.right=true;const t0=performance.now();for(let i=0;i<2400;i++)tick(1/120);keys.right=false;return (performance.now()-t0)/2400;})()"),4)
         n=await pg.evaluate("STARTS.length");rows=[]
         for k in range(n):

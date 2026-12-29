@@ -57,9 +57,9 @@ function init3D() {
     tealOff: mat(0x3a4648),
     bird: new T.MeshStandardMaterial({ color: 0xf6f4ec, flatShading: true, emissive: 0x8090a8, emissiveIntensity: 0.45, transparent: true }),
   };
-  // 만져질 듯한 겉면 시험(2026-12-29): 주소 끝에 ?pbr 를 붙일 때만. 요철(노멀 맵)·거칠기(러프니스)·맞닿은 자리의 그늘(AO)
-  // ?pbr=n,r,a 처럼 적으면 그 가운데 몇 가지만 켠다(n 요철, r 거칠기, a 그늘)
-  const PBQ = (location.search.match(/[?&]pbr(?:=([nra,]*))?(?:&|$)/) || [null])[0] === null ? null : (location.search.match(/[?&]pbr=([nra,]+)/) || [0, "nra"])[1],
+  // 만져질 듯한 겉면(2026-12-29 시험, 같은 날 기본으로): 요철(노멀 맵)·거칠기(러프니스)·맞닿은 자리의 그늘(AO)·깨진 바위 모양
+  // ?pbr=n 처럼 적으면 그 가운데 몇 가지만 켠다(n 요철, r 거칠기, a 그늘). ?nopbr 는 예전 겉면
+  const PBQ = /[?&](flat|nopbr)\b/.test(location.search) ? null : (location.search.match(/[?&]pbr=([nra]+)/) || [0, "nra"])[1],
     PBN = PBQ && PBQ.includes("n") ? 1 : 0,
     PBR = PBQ && PBQ.includes("r") ? 1 : 0;
   // 질감(2026-12-09): 모양은 3D가 세우고, 겉에는 파이썬으로 만든 무늬(art/tex/)를 입힌다.
@@ -99,7 +99,14 @@ function init3D() {
               no,
             ),
           ));
-        if (PBQ) want.push([mudTop, "mud", "mud", 1]); // 펄 윗면(꼭짓점 색이 있는 면): 무늬는 밝기만 얹는다
+        if (PBQ) want.push(
+          [mudTop, "mud", "mud", [0.112, 0.089, 0.065]],
+          [M.hull, "wood", "wood", [0.195, 0.107, 0.048]],
+          [M.cabin, "wood", "wood", [0.195, 0.107, 0.048]],
+          [M.light, "rock", "rock", [0.202, 0.238, 0.246]],
+          [M.steel, "rock", "rock", [0.202, 0.238, 0.246]],
+          [M.dark, "rock", "rock", [0.202, 0.238, 0.246]],
+        ); // 펄 윗면(꼭짓점 색이 있는 면): 무늬는 밝기만 얹는다
         for (const [m, top, side, tint] of want)
           Promise.all([get(top), get(side)].concat(PBN || PBR ? [get(top, 1), get(side, 1)] : [])).then(([tt, ts, nt, ns]) => {
             m.onBeforeCompile = (sh) => {
@@ -116,13 +123,25 @@ function init3D() {
               sh.fragmentShader = sh.fragmentShader
                 .replace(
                   "#include <common>",
-                  "#include <common>\nuniform sampler2D tTop;uniform sampler2D tSide;uniform float sTop;uniform float sSide;varying vec3 vTW;varying vec3 vTN;",
+                  "#include <common>\nuniform sampler2D tTop;uniform sampler2D tSide;uniform float sTop;uniform float sSide;varying vec3 vTW;varying vec3 vTN;float wetK=0.0;\n#define BIGK " +
+                    ({ rock: "1.95", wood: "3.4", mud: "4.6", mud_deep: "7.5", strata: "3.6", indigo: "7.0", towel: "0.55" }[side] || "2.0") +
+                    "\n",
                 )
                 .replace(
                   "#include <map_fragment>",
                   "{vec3 nn=abs(normalize(vTN));nn=pow(nn,vec3(6.0));nn/=(nn.x+nn.y+nn.z);" +
                     "vec3 ta=texture2D(tSide,vTW.zy*sSide).rgb;vec3 tb=mix(texture2D(tSide,vTW.xz*sSide).rgb,texture2D(tTop,vTW.xz*sTop).rgb,step(0.0,vTN.y));vec3 tc=texture2D(tSide,vTW.xy*sSide).rgb;" +
-                    "diffuseColor.rgb=ta*nn.x+tb*nn.y+tc*nn.z;" + (tint ? "diffuseColor.rgb=pow(diffuseColor.rgb/vec3(0.112,0.089,0.065),vec3(0.72));" : "") + "}",
+                    (tint
+                      ? "diffuseColor.rgb*=pow((ta*nn.x+tb*nn.y+tc*nn.z)/vec3(" + tint.join(",") + "),vec3(0.72));"
+                      : "diffuseColor.rgb=ta*nn.x+tb*nn.y+tc*nn.z;") +
+                    // 무늬가 되풀이되어 보이지 않게 큰 얼룩을 겹친다
+                    (PBQ
+                      ? "float big=dot(texture2D(tSide,vTW.xy*sSide*0.23+0.37).rgb*nn.z+texture2D(tSide,vTW.xz*sSide*0.19+0.11).rgb*nn.y+texture2D(tSide,vTW.zy*sSide*0.21).rgb*nn.x,vec3(0.333));" +
+                        "diffuseColor.rgb*=clamp(0.55+big*BIGK,0.6,1.45);"
+                      : "") +
+                    // 갯바위 밑동: 물이 드나드는 높이부터 아래로 젖어 짙다
+                    (PBQ && m === M.rock ? "wetK=smoothstep(278.0,296.0,-vTW.y+(big-0.24)*90.0);diffuseColor.rgb*=mix(vec3(1.0),vec3(0.34,0.4,0.37),wetK);" : "") +
+                    "}",
                 );
               if (nt) {
                 sh.uniforms.nTop = { value: nt };
@@ -133,13 +152,13 @@ function init3D() {
                     "#include <roughnessmap_fragment>",
                     "#include <roughnessmap_fragment>\nvec3 pD=vec3(0.0);{vec3 nn=abs(normalize(vTN));nn=pow(nn,vec3(6.0));nn/=(nn.x+nn.y+nn.z);" +
                       "vec3 na=texture2D(nSide,vTW.zy*sSide).rgb;vec3 nb=mix(texture2D(nSide,vTW.xz*sSide).rgb,texture2D(nTop,vTW.xz*sTop).rgb,step(0.0,vTN.y));vec3 nc=texture2D(nSide,vTW.xy*sSide).rgb;" +
-                      (PBR ? "roughnessFactor=clamp(na.b*nn.x+nb.b*nn.y+nc.b*nn.z,0.08,1.0);" : "") +
+                      (PBR ? "roughnessFactor=clamp((na.b*nn.x+nb.b*nn.y+nc.b*nn.z)*mix(1.0,0.55,wetK),0.08,1.0);" : "") +
                       "na=na*2.0-1.0;nb=nb*2.0-1.0;nc=nc*2.0-1.0;pD=vec3(0.0,na.y,na.x)*nn.x+vec3(nb.x,0.0,nb.y)*nn.y+vec3(nc.x,nc.y,0.0)*nn.z;}",
                   )
                   .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>" + (PBN ? "\nnormal=normalize(normal+mat3(viewMatrix)*pD*1.25);" : ""));
               }
             };
-            m.customProgramCacheKey = () => "tri-" + top + "-" + side + (nt ? "-p" + PBN + PBR : "") + (tint || "");
+            m.customProgramCacheKey = () => "tri-" + top + "-" + side + (m === M.rock ? "-r" : "") + (PBQ ? "-b" : "") + (nt ? "-p" + PBN + PBR : "") + (tint ? "-t" : "");
             m.needsUpdate = true;
           });
       })
@@ -195,7 +214,7 @@ function init3D() {
     t.mapping = T.EquirectangularReflectionMapping;
     t.colorSpace = T.SRGBColorSpace;
     const env = new T.PMREMGenerator(rn).fromEquirectangular(t).texture;
-    for (const [m, k] of [[M.puddle, 1], [M.mud, 0.5], [M.mudDeep, 0.4], [M.ground, 0.35], [M.rock, 0.3]]) {
+    for (const [m, k] of [[M.puddle, 1], [M.mud, 0.5], [M.mudDeep, 0.4], [M.ground, 0.35], [M.rock, 0.3], [M.hull, 0.35], [M.steel, 0.4]]) {
       m.envMap = env;
       m.envMapIntensity = m.userData.env0 = k;
     }
@@ -228,6 +247,59 @@ function init3D() {
     for (const st of statics) if (!st.hidden && !st.prop && st.h < 700 && x >= st.x && x < st.x + st.w && st.y < t) t = st.y;
     return t;
   };
+  // 깨진 바위(2026-12-29): 부딪히는 네모는 그대로 두고 보이는 겉만 깨뜨린다. 아이가 딛는 띠(z -30~26)의 윗면과 양옆은 네모와 같다.
+  // 흔들림은 세계 좌표에서 나오므로 맞붙은 바위끼리 틈이 벌어지지 않는다
+  const hsh = (a, b, c) => {
+    let v = Math.imul((a * 8) | 0, 374761393) ^ Math.imul((b * 8) | 0, 668265263) ^ Math.imul((c * 8) | 0, 2147483647 - 19);
+    v = Math.imul(v ^ (v >>> 13), 1274126177);
+    return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
+  };
+  const vn = (x, y, z) => {
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = (t) => t * t * (3 - 2 * t), u = f(x - X), v = f(y - Y), w = f(z - Z), L = (a, b, t) => a + (b - a) * t;
+    const e = (k) => L(L(hsh(X, Y, Z + k), hsh(X + 1, Y, Z + k), u), L(hsh(X, Y + 1, Z + k), hsh(X + 1, Y + 1, Z + k), u), v);
+    return L(e(0), e(1), w);
+  };
+  const crag = (x, y, w, h, z, d, m, k, st) => {
+    if (!PBQ) return gbox(x, y, w, h, z, d, m);
+    const g = new T.BoxGeometry(w, h, d, Math.max(1, Math.min(60, Math.round(w / 13))), Math.max(1, Math.min(24, Math.round(h / 13))), Math.max(2, Math.round(d / 15))),
+      a = g.attributes.position,
+      zf = z + d / 2,
+      zb = z - d / 2,
+      // 옆에 맞붙은 땅의 윗면(그보다 아래는 옆면을 건드리지 않는다)
+      nb = (side) => {
+        let t = 1e9;
+        for (const q of statics) if (q !== st && !q.hidden && !q.prop && Math.abs(side > 0 ? q.x - (x + w) : q.x + q.w - x) < 3 && q.y < t) t = q.y;
+        for (const q of MUDS) if (Math.abs(side > 0 ? q.x - (x + w) : q.x + q.w - x) < 3 && t > 300) t = 300;
+        return t;
+      },
+      nl = nb(-1),
+      nr = nb(1);
+    for (let i = 0; i < a.count; i++) {
+      let X = a.getX(i) + x + w / 2,
+        Y = y + h / 2 - a.getY(i), // 게임 좌표(아래로 자란다)
+        Z = a.getZ(i) + z;
+      const X0 = X, Y0 = Y, Z0 = Z,
+        n = vn(X0 / 34, Y0 / 26, Z0 / 34 + 9),
+        n2 = vn(X0 / 13 + 5, Y0 / 13, Z0 / 13),
+        front = Z0 > zf - 0.5,
+        back = Z0 < zb + 0.5,
+        top = Y0 < y + 0.5,
+        off = clamp(Math.max(-30 - Z0, Z0 - 26) / 24, 0, 1); // 딛는 띠에서 멀수록 1
+      if (front) {
+        // 앞으로만 튀어나온다(뒤로 물러나면 물의 앞면에 먹힌다). 모서리 안쪽의 꼭짓점은 흩뜨려 바둑판처럼 보이지 않게 한다
+        Z = zf + 0.6 + (n * 12 + n2 * 4) * k;
+        if (X0 > x + 1 && X0 < x + w - 1) X += (hsh(X0, Y0, 3) - 0.5) * 11;
+        if (Y0 > y + 1 && Y0 < y + h - 1) Y += (hsh(X0, Y0, 8) - 0.5) * 10;
+      }
+      if (back) Z = zb + n * 22 * k;
+      if (top && k > 0.5) Y = y + off * ((front ? 2.5 : 0) + n2 * 5 + n * 3) * k - (Z0 < -60 ? n * 5 * k : 0);
+      const L = X0 < x + 0.5, R = X0 > x + w - 0.5;
+      if ((L && Y0 < nl - 8) || (R && Y0 < nr - 8)) X += (L ? 1 : -1) * off * (n * 9 + n2 * 4) * k * Math.min(1, w / 60);
+      a.setXYZ(i, X, -Y, Z);
+    }
+    g.computeVertexNormals();
+    return add(g, m, 0, 0, 0);
+  };
   // 땅과 바위: 부딪히는 네모 그대로 깊이를 주어 세운다
   for (const st of statics) {
     if (st.hidden || st.prop || st.h >= 700) continue;
@@ -241,10 +313,12 @@ function init3D() {
         m = st.x + st.w / 2;
       add(jit(new T.CylinderGeometry(st.w * 1.1, st.w * 2.4, hh, 7, 4), 5), M.rock, m, -(st.y + hh / 2), -34).scale.z = 2.6;
       add(jit(new T.IcosahedronGeometry(st.w * 1.3, 0), 4), M.rock, m - 4, -st.y + 2, -30);
-      gbox(st.x, st.y, st.w, hh, 20, 80, M.rock);
+      crag(st.x, st.y, st.w, hh, PBQ ? 12 : 20, PBQ ? 64 : 80, M.rock, 0.8, st); // 앞으로 튀어나온 것까지 땅 앞면(60)을 넘지 않게
       continue;
     }
-    gbox(st.x, st.y, st.w, bot - st.y, -45, 210, st.rock ? M.rock : M.ground);
+    // 펄 밑에 깔린 땅은 펄 앞면보다 튀어나오지 않게 네모 그대로 둔다(튀어나오면 가는 빛줄기가 샌다)
+    if (!st.rock && MUDS.some((q) => q.x < st.x + st.w && q.x + q.w > st.x && st.y > 304)) gbox(st.x, st.y, st.w, bot - st.y, -45, 210, M.ground);
+    else crag(st.x, st.y, st.w, bot - st.y, -45, 210, st.rock ? M.rock : M.ground, st.rock ? 1 : 0.35, st);
     if (st.cap) {
       const m = st.x + st.w / 2;
       add(jit(new T.CylinderGeometry(st.w * 0.2, st.w * 0.3, 300 - st.y - 20, 6, 3), 3), M.rock, m, -(st.y + 20 + (300 - st.y - 20) / 2), -70);
@@ -261,6 +335,31 @@ function init3D() {
         );
       }
   }
+  // 웅덩이와 갯골의 물: 가장자리로 갈수록 얕아져 땅에 스민다
+  const PUD = M.puddle.clone();
+  Object.assign(PUD, { vertexColors: true, transparent: true, depthWrite: false, flatShading: false });
+  if (M.env) PUD.userData.env0 = 1;
+  const pudGeo = (rad, seg, sd) => {
+    if (!PBQ) return new T.CircleGeometry(rad, seg);
+    const N = 22, ps = [0, 0, 0], cs = [1, 1, 1, 0.95], id = [];
+    [0.62, 0.86, 1.12].forEach((q, k) => {
+      for (let i = 0; i < N; i++) {
+        const t = (i / N) * Math.PI * 2,
+          R = rad * q * (1 + 0.2 * Math.sin(t * 2 + sd) + 0.13 * Math.sin(t * 3 + sd * 2.7) + 0.07 * Math.sin(t * 5 + sd * 5.1));
+        ps.push(Math.cos(t) * R, Math.sin(t) * R, 0);
+        cs.push(1, 1, 1, [0.95, 0.7, 0][k]);
+        const j = (i + 1) % N, a = 1 + k * N, b = a - N;
+        if (!k) id.push(0, 1 + i, 1 + j);
+        else id.push(b + i, a + i, a + j, b + i, a + j, b + j);
+      }
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(ps, 3));
+    g.setAttribute("color", new T.Float32BufferAttribute(cs, 4));
+    g.setIndex(id);
+    g.computeVertexNormals();
+    return g;
+  };
   // 갯벌답게: 물결 자국, 고인 물, 게 구멍과 뻘 알갱이
   {
     const flats = statics.filter((st) => !st.hidden && !st.prop && !st.rock && st.h < 700 && st.w >= 40),
@@ -280,7 +379,7 @@ function init3D() {
         for (let i = 0; i < st.w / 130; i++) {
           const z = r() < 0.6 ? -135 + r() * 95 : 26 + r() * 26,
             rad = 7 + r() * 14,
-            c = add(new T.CircleGeometry(rad, 9), M.puddle, st.x + rad + r() * Math.max(1, st.w - rad * 2), -st.y + 0.25, z, null, true);
+            c = add(pudGeo(rad, 9, st.x + i * 1.7), PBQ ? PUD : M.puddle, st.x + rad + r() * Math.max(1, st.w - rad * 2), -st.y + 0.25, z, null, true);
           c.rotation.x = -Math.PI / 2;
           c.scale.y = 0.45 + r() * 0.3;
           c.receiveShadow = true;
@@ -328,11 +427,19 @@ function init3D() {
     far.receiveShadow = true;
     const ribbon = (x0, x1, zf, wf) => {
       const pos = [],
-        idx = [];
+        idx = [],
+        col = [];
       let n = 0;
       for (let x = x0; x <= x1; x += 60) {
         const z = zf(x),
           w = wf(x);
+        if (PBQ) {
+          for (const q of [-0.72, -0.36, 0.36, 0.72]) pos.push(x, -300.4, z + w * q);
+          col.push(1, 1, 1, 0, 1, 1, 1, 0.95, 1, 1, 1, 0.95, 1, 1, 1, 0);
+          if (n) for (let q = 0; q < 3; q++) idx.push(n * 4 - 4 + q, n * 4 - 3 + q, n * 4 + q, n * 4 - 3 + q, n * 4 + 1 + q, n * 4 + q);
+          n++;
+          continue;
+        }
         pos.push(x, -300.4, z - w / 2, x, -300.4, z + w / 2);
         if (n) {
           const a = (n - 1) * 2;
@@ -342,9 +449,10 @@ function init3D() {
       }
       const g = new T.BufferGeometry();
       g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+      if (PBQ) g.setAttribute("color", new T.Float32BufferAttribute(col, 4));
       g.setIndex(idx);
       g.computeVertexNormals();
-      const o = new T.Mesh(g, M.puddle);
+      const o = new T.Mesh(g, PBQ ? PUD : M.puddle);
       o.receiveShadow = true;
       sc.add(o);
     };
@@ -378,7 +486,7 @@ function init3D() {
   }
   // 갯바위 밑동의 젖은 띠(물때 자국)
   for (const st of statics) {
-    if (!st.rock || st.prop || st.cap || st.h >= 700 || st.w < 30) continue;
+    if (PBQ || !st.rock || st.prop || st.cap || st.h >= 700 || st.w < 30) continue;
     const y0 = Math.max(st.y + 6, 280),
       y1 = Math.min(st.y + st.h, 340);
     if (y1 - y0 > 6) gbox(st.x - 0.4, y0, st.w + 0.8, y1 - y0, 60.3, 1.2, M.weed);
@@ -427,7 +535,7 @@ function init3D() {
       mm.receiveShadow = true;
       sc.add(mm);
       for (let i = 0; i < m.w / 34; i++) {
-        const d = add(new T.CircleGeometry(4 + r() * 7, 7), M.puddle, m.x + 8 + r() * (m.w - 16), -300.9, -120 + r() * 170, null, true);
+        const d = add(pudGeo(4 + r() * 7, 7, m.x + i * 2.3), PBQ ? PUD : M.puddle, m.x + 8 + r() * (m.w - 16), -300.9, -120 + r() * 170, null, true);
         d.rotation.x = -Math.PI / 2;
         d.scale.set(1.5, 0.5 + r() * 0.4, 1);
       }
@@ -2202,11 +2310,13 @@ function init3D() {
       KS.mesh.visible = true;
       hero.g.visible = false;
     }
-    if (M.env) for (const m of [M.puddle, M.mud, M.mudDeep, M.ground, M.rock, mudTop]) m.envMapIntensity = m.userData.env0 * (1 - 0.75 * (bkS ? bkS.nk : nk));
+    if (M.env) for (const m of [M.puddle, PUD, M.mud, M.mudDeep, M.ground, M.rock, M.hull, M.steel, mudTop]) m.envMapIntensity = m.userData.env0 * (1 - 0.75 * (bkS ? bkS.nk : nk));
     rn.render(sc, cam);
-    if (AO) AO();
+    if (AO && aoOn) AO();
   }
-  // 맞닿은 자리의 그늘(AO, ?pbr): 깊이만 작은 그림에 한 번 더 그려, 가까이 솟은 것에 둘러싸인 자리를 어둡게 덮는다
+  // 폰에서는 처음부터 끄고, 느린 기기에서는 해상도를 낮추기 전에 먼저 끈다(G3.lite)
+  let aoOn = !(window.matchMedia && matchMedia("(pointer: coarse)").matches) || /[?&]pbr=/.test(location.search);
+  // 맞닿은 자리의 그늘(AO): 깊이만 작은 그림에 한 번 더 그려, 가까이 솟은 것에 둘러싸인 자리를 어둡게 덮는다
   const AO =
     PBQ && PBQ.includes("a")
       ? (() => {
@@ -2293,7 +2403,16 @@ function init3D() {
           };
         })()
       : null;
-  G3 = { draw, resize: resize3, info: () => rn.info };
+  G3 = {
+    draw,
+    resize: resize3,
+    info: () => rn.info,
+    lite: () => {
+      const was = !!AO && aoOn;
+      aoOn = false;
+      return was;
+    },
+  };
   resize3();
 }
 

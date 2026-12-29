@@ -53,7 +53,9 @@ def clouds(sc, heavy=0.0):
             x = RNG.random() * W
             for k in range(14):
                 xx = x + RNG.normal() * 30
-                d.line([(xx, H * 0.45), (xx - 40, H)], fill=C(P["fog"], int(8 + RNG.random() * 14)), width=1)
+                al = int(8 + RNG.random() * 14)
+                for ox in (-W, 0, W):  # 좌우가 이어지게
+                    d.line([(xx + ox, H * 0.45), (xx - 40 + ox, H)], fill=C(P["fog"], al), width=1)
     img = img.filter(ImageFilter.GaussianBlur(1.2))
     save(img, f"clouds_{sc}.webp", 1, y0=0)
 
@@ -175,7 +177,7 @@ def far_storm():
     W, H = 3200, 340
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     xs = np.arange(W)
-    for layer, (amp, base, per, col) in enumerate([(60, 30, 780, P["land2"]), (80, 10, 560, P["land"])]):
+    for layer, (amp, base, per, col) in enumerate([(60, 30, 800, P["land2"]), (80, 10, 3200 / 6, P["land"])]):
         ph = RNG.random() * 6
         hh = base + amp * np.clip(np.sin(xs / per * 2 * np.pi + ph) * 0.5 + 0.5, 0, 1) ** 2.2 + wobble_line(W, 1, 10) * 10 + 8
         m = land_mask(W, H, hh)
