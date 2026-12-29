@@ -226,5 +226,26 @@
   "h": 96,
   "px": 5.6,
   "py": 10.8
+ },
+ "hills_dawn": {
+  "file": "hills_dawn.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 340,
+  "y0": 56
+ },
+ "flats_far_dawn": {
+  "file": "flats_far_dawn.webp",
+  "k": 2,
+  "w": 3200,
+  "h": 100,
+  "y0": 226
+ },
+ "flats_mid_dawn": {
+  "file": "flats_mid_dawn.webp",
+  "k": 3,
+  "w": 3900,
+  "h": 120,
+  "y0": 260
  }
 }

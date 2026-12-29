@@ -1327,6 +1327,52 @@ function init3D() {
     }
     KS.tex.needsUpdate = true;
   }
+  // 에필로그에서 뒤따르는 흰 수건 아이: 앞의 아이와 같은 그림을 다른 판에 그린다
+  const KF = { P: { lean: 0, thF: 0, thB: 0, shF: 0, shB: 0, uaF: 0, faF: 0, uaB: 0, faB: 0, head: 0, tail: 0.25, land: 0 }, w: 0 };
+  function drawFollower() {
+    if (!KF.c) {
+      KF.c = document.createElement("canvas");
+      KF.t = document.createElement("canvas");
+      KF.c.width = KF.c.height = KF.t.width = KF.t.height = 384;
+      KF.tex = new T.CanvasTexture(KF.c);
+      KF.tex.colorSpace = T.SRGBColorSpace;
+      KF.mesh = new T.Mesh(KS.mesh.geometry, KS.sm(KF.tex));
+      KF.mesh.customDepthMaterial = KS.dm(KF.tex);
+      KF.mesh.castShadow = true;
+      sc.add(KF.mesh);
+    }
+    KF.w += ((kid.moving ? 1 : 0) - KF.w) * 0.15; // 걷다 서면 다리가 서서히 모인다
+    const P = KF.P,
+      sw = Math.sin(kid.t * 15) * KF.w,
+      cw = Math.cos(kid.t * 15) * KF.w;
+    P.lean = 0.1 * KF.w + Math.sin(time * 1.6 + 1) * 0.015;
+    P.thF = -0.55 * sw;
+    P.thB = 0.55 * sw;
+    P.shF = P.thF + 0.85 * Math.max(0, -cw) + 0.05;
+    P.shB = P.thB + 0.85 * Math.max(0, cw) + 0.05;
+    P.uaF = -0.5 * sw;
+    P.faF = P.uaF - 0.3;
+    P.uaB = 0.5 * sw;
+    P.faB = P.uaB - 0.35;
+    P.tail = 0.25 + 0.8 * KF.w + Math.sin(time * 3 + 1) * 0.12;
+    const t = KF.t.getContext("2d");
+    t.setTransform(1, 0, 0, 1, 0, 0);
+    t.clearRect(0, 0, 384, 384);
+    t.setTransform(8, 0, 0, 8, 24 * 8, 40 * 8);
+    PCX = t;
+    PAINT.set = "kid_";
+    try {
+      drawKidRig(P);
+    } finally {
+      PCX = null;
+    }
+    const g = KF.c.getContext("2d");
+    g.clearRect(0, 0, 384, 384);
+    g.filter = "drop-shadow(0 0 2px rgba(10,8,14,0.9))";
+    g.drawImage(KF.t, 0, 0);
+    g.filter = "none";
+    KF.tex.needsUpdate = true;
+  }
   // 쓰러진 몸: 누운 아이(어른) 그림 한 장을 만들어 두고 몸마다 판으로 세운다
   function lieTex(adult) {
     const key = adult ? "ad" : "kid";
@@ -1568,7 +1614,7 @@ function init3D() {
           ),
         );
     Promise.all([
-      load("art/ch1/", () => ["clouds", "hills", "flats_far", "flats_mid"].flatMap((k) => [k + "_dusk", k + "_night"])),
+      load("art/ch1/", () => ["clouds", "hills", "flats_far", "flats_mid"].flatMap((k) => [k + "_dusk", k + "_night"]).concat(["hills_dawn", "flats_far_dawn", "flats_mid_dawn"])),
       load("art/bg/", (m) => Object.keys(m)),
     ])
       .then(() => (BK.ready = true))
@@ -1582,6 +1628,8 @@ function init3D() {
     storm: { sky: ["#05080a", "#0d161a", "#25363c"], fog: "#1c2a30", ground: "#08141a", moon: 0, stars: 0, layers: [["clouds_storm", 0.06], ["far_storm", 0.14], ["sea_storm", 0.3]] },
     seanight: { sky: ["#050912", "#111b32", "#2c3a58"], fog: "#1c2840", ground: "#0a1424", moon: 0.7, stars: 0.8, layers: [["clouds_seanight", 0.04], ["far_seanight", 0.1], ["sea_seanight", 0.25]] },
     dawn: { sky: ["#3c4270", "#c68c8c", "#ffd6a2"], fog: "#c89a88", ground: "#3a4a66", sun: 1, layers: [["clouds_dawn", 0.04], ["far_dawn", 0.1], ["sea_dawn", 0.25]] },
+    // 새벽의 1장 갯벌(에필로그, 끝에서 처음까지 거슬러 갈 때): 해 질 녘과 같은 유달산(make_dawn1.py)
+    dawn1: { sky: ["#4a5184", "#d29a98", "#ffdcaa"], fog: "#dcae92", ground: "#b8947c", sun: 1, layers: [["clouds_dawn", 0.04], ["hills_dawn", 0.1], ["flats_far_dawn", 0.25], ["flats_mid_dawn", 0.5]] },
   };
   // 본길의 어디(x)가 어느 장면인지. 꿈의 방은 그 방으로 들어간 본길 자리로 정한다
   const sceneAtX = (x) => (x < 4500 ? "ch1" : x < 7700 ? "port" : x < 9500 ? "tide" : x < 11750 ? "storm" : "seanight");
@@ -1699,7 +1747,11 @@ function init3D() {
         list.push([B, (150 - Math.abs(d)) / 300]);
       }
     }
-    if (dawn > 0) list.push(["dawn", dawn]);
+    if (dawn > 0) {
+      list.push(["dawn", dawn]);
+      const w = clamp((4650 - x) / 300, 0, 1);
+      if (w > 0) list.push(["dawn1", dawn * w]);
+    }
     const knk = mx == null || mx >= 4500 ? 1 : tx > 13500 ? clamp((mx - 800) / 1900, 0, 1) : nk;
     let fog = null;
     for (const [n, al] of list) {
@@ -1733,7 +1785,7 @@ function init3D() {
     sc.background = bg;
     sc.fog.color.copy(bg);
     sc.fog.density = 0.00034 + 0.00022 * storm;
-    const useBK = BK.ready && state !== "epi";
+    const useBK = BK.ready;
     for (const o of farCh1) o.visible = !useBK;
     let bkS = null;
     if (useBK) {
@@ -1748,8 +1800,8 @@ function init3D() {
     moon.intensity = 2.6 - 0.5 * nk + 1.2 * dawn - 0.8 * storm;
     if (bkS && bkS.scene === "ch1") {
       // 그림 하늘의 노을빛에 맞춰 땅에 떨어지는 빛도 데운다
-      amb.color.lerp(new T.Color(0x9a7486), (1 - nk) * 0.55);
-      moon.color.lerp(new T.Color(0xffb08a), (1 - nk) * 0.6);
+      amb.color.lerp(new T.Color(0x9a7486), (1 - nk) * 0.55 * (1 - dawn));
+      moon.color.lerp(new T.Color(0xffb08a), (1 - nk) * 0.6 * (1 - dawn));
     }
     moon.position.set(tx + 420, 620, 460);
     moon.target.position.set(tx, -250, 0);
@@ -1762,7 +1814,7 @@ function init3D() {
     moonM.visible = stars.visible = !useBK;
     duskG.position.x = dawnG.position.x = tx;
     duskG.material.opacity = (0.5 - 0.3 * nk) * (1 - dawn);
-    dawnG.material.opacity = dawn;
+    dawnG.material.opacity = dawn * (useBK ? 1 - 0.8 * clamp((4650 - tx) / 300, 0, 1) : 1); // 새벽의 유달산이 빛에 녹지 않게
     // 물
     {
       const u = plugV.userData,
@@ -1955,6 +2007,13 @@ function init3D() {
     } // 줄에 매달릴 때는 손이 줄을 쥐고 머리는 줄 바로 밑에 온다(2026-12-08. 전에는 손이 줄을 뚫고 올라가고 머리가 줄에 걸쳤다)   // 줄에 매달릴 때는 두 팔을 머리 위로 뻗어 번갈아 옮겨 잡는다
     kidM.g.visible = !!kid && state !== "end";
     if (kidM.g.visible) poseChild(kidM, kid.x, 300, 1, kid.t, kid.moving, false, false, 0);
+    if (KF.mesh) KF.mesh.visible = false;
+    if (kidM.g.visible && kidReady()) {
+      drawFollower();
+      KF.mesh.position.set(kidM.g.position.x, kidM.g.position.y + 16, kidM.g.position.z);
+      KF.mesh.visible = true;
+      kidM.g.visible = false;
+    }
     // 등불
     const grabL = lantern.held && p.held && p.onGround && !p.dead,
       lx = grabL ? p.x + 7 - p.face * 8 : lantern.x + 4,
