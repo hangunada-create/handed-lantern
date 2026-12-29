@@ -23,5 +23,11 @@ until(()=>E("objs.find(o=>o.type=='crate'&&o.x>12000&&o.x<13000).x")>=12373||g.p
 run(.2);g.setJump();run(.35,{jump:1,right:1});run(.5);if(!(g.p.onGround&&g.p.y+28<165)){console.log('  (상자 위로 직접 옮김)');E('p.x=12376;p.y=130');run(.3);}log(' 상자 위');g.setJump();run(.25,{jump:1,grab:1});until(()=>g.p.y+28<=58,{grab:1,jump:1},6);log(' 사다리 '+g.p.climb+' 등불 '+g.lantern.held);
 until(()=>g.p.onGround&&g.p.y+28<=61&&g.p.x>12400||g.p.dead,{grab:1,right:1},4);log(' 등롱실 바닥, 등불 '+g.lantern.held);until(()=>g.state!=='play'||g.p.dead,{right:1},4);log(' 등롱실 '+g.state);
 run(6,{grab:1});console.log('  붙잡는 동안 phase',E("lampPh"),'넋',E("spirit.a").toFixed(2));run(3);console.log('  놓음 phase',E("lampPh"));
-until(()=>g.state==='epi',{},60);console.log('에필로그',g.state,E("camX|0"));run(4);until(()=>g.state==='end',{right:1},20);console.log('끝',g.state,E("finalEnd"),'kid',E("kid&&kid.x|0"));run(3);g.render();console.log('render ok');
+until(()=>g.state==='epi',{},60);console.log('에필로그',g.state,E("camX|0"));run(4);
+// 에필로그: 걷다 멈추면 아이도 멈추고, 고랑 앞에서는 기다린다
+{const K=()=>E("kid.x"),chk=(ok,t)=>console.log((ok?'  OK ':'  !! ')+t);
+run(4,{right:1});run(4);const k0=K();run(2);chk(Math.abs(K()-k0)<.5&&g.p.x-K()>30&&g.p.x-K()<60,'멈추면 아이도 멈춘다: 거리 '+(g.p.x-K()).toFixed(0));
+until(()=>g.p.x>530,{right:1},15);run(6);chk(K()<=481&&K()>470,'고랑 앞에서 기다린다: 아이 '+K().toFixed(0));
+until(()=>g.p.x>600,{right:1},15);run(6);chk(K()>545,'불빛이 건너가면 따라 건넌다: 아이 '+K().toFixed(0));}
+{const t0=g.sim;until(()=>g.state==='end',{right:1},60);console.log('  고랑 하나 건넌 뒤 끝까지 '+(g.sim-t0).toFixed(0)+'초');}console.log('끝',g.state,E("finalEnd"),'kid',E("kid&&kid.x|0"));run(3);g.render();console.log('render ok');
 {const okj=g.state==='end'&&E("finalEnd");console.log((okj?'  OK ':'  !! ')+'엔딩까지: 상태 '+g.state);}

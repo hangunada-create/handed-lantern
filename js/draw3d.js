@@ -1785,6 +1785,7 @@ function init3D() {
     sc.background = bg;
     sc.fog.color.copy(bg);
     sc.fog.density = 0.00034 + 0.00022 * storm;
+    M.black.visible = state !== "epi"; // 에필로그의 새벽에는 맨 앞을 스치는 검은 말뚝이 없다
     const useBK = BK.ready;
     for (const o of farCh1) o.visible = !useBK;
     let bkS = null;
@@ -2006,7 +2007,7 @@ function init3D() {
       }
     } // 줄에 매달릴 때는 손이 줄을 쥐고 머리는 줄 바로 밑에 온다(2026-12-08. 전에는 손이 줄을 뚫고 올라가고 머리가 줄에 걸쳤다)   // 줄에 매달릴 때는 두 팔을 머리 위로 뻗어 번갈아 옮겨 잡는다
     kidM.g.visible = !!kid && state !== "end";
-    if (kidM.g.visible) poseChild(kidM, kid.x, 300, 1, kid.t, kid.moving, false, false, 0);
+    if (kidM.g.visible) poseChild(kidM, kid.x, kid.y || 300, 1, kid.t, kid.moving, false, false, 0);
     if (KF.mesh) KF.mesh.visible = false;
     if (kidM.g.visible && kidReady()) {
       drawFollower();
@@ -2553,7 +2554,7 @@ function init3D() {
               r2.setSize(w, h);
             }
             sc.traverseVisible((o) => {
-              if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !(o.isMesh && !o.material.transparent && !o.material.wireframe && o.material.depthWrite && !(o.material.emissiveIntensity > 1.5))) hid.push(o);
+              if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !(o.isMesh && o.material.visible && !o.material.transparent && !o.material.wireframe && o.material.depthWrite && !(o.material.emissiveIntensity > 1.5))) hid.push(o);
             });
             // 비치는 것(물, 빛기둥, 그림 아이)은 깊이에서 뺀다. 자식까지 숨지 않게 층(layer)만 옮긴다
             for (const o of hid) o.layers.set(5);

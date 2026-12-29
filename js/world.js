@@ -2286,7 +2286,21 @@ function lampTick(dt) {
     }
   }
 }
-/* 에필로그: 새벽 갯벌. 걷기만 된다. 흰 수건을 쓴 아이가 불빛을 따라온다 */
+/* 에필로그: 새벽 갯벌. 걷기만 된다. 흰 수건을 쓴 아이가 불빛을 따라온다.
+   2026-12-29에 길을 늘림: 갯고랑 셋을 건너, 1장에서 처음 삼켜졌던 말뚝 펄 앞(EPI_END)에서 멈춘다. 끝에서 아이가 처음으로 곁까지 온다.
+   서두르지 않아도 된다: 내가 멈추면 아이도 멈추고, 아이는 고랑 앞마다 머뭇거리다 불빛이 건너편에 오른 뒤에 건넌다. */
+const EPI_END = 1030,
+  EPI_CREEKS = [
+    [500, 560],
+    [680, 740],
+    [860, 930],
+  ];
+// 그 자리의 땅 높이. 고랑 벽은 20에 걸쳐 비스듬히 오르내린다
+function epiGround(x) {
+  for (const [a, b] of EPI_CREEKS) if (x > a && x < b) return 300 + 30 * clamp(Math.min(x - a, b - x) / 20, 0, 1);
+  return 300;
+}
+const epiSlope = (x) => epiGround(x - 1) !== epiGround(x + 1);
 function epiTick(dt) {
   epiT += dt;
   worldTick(dt);
@@ -2294,26 +2308,49 @@ function epiTick(dt) {
     whiteT = 1;
     return;
   }
-  whiteT = p.x >= 468 ? Math.min(1, whiteT + dt / 2.5) : Math.max(0, whiteT - dt / 1.5);
-  const R = inp("right") && p.x < 470;
+  const R = inp("right") && p.x < EPI_END;
   p.moving = R;
   if (R) {
-    p.x += 95 * dt;
-    p.walkT += dt * 0.6;
-  }
+    const v = epiSlope(p.x + 7) ? 48 : 80;
+    p.x = Math.min(EPI_END, p.x + v * dt);
+    p.walkT += dt * 0.0062 * v;
+    kid.idle = 0;
+  } else kid.idle = (kid.idle || 0) + dt;
+  p.y = epiGround(p.x + 7) - 28;
   {
     const h = lanternHand();
     lantern.x = h.x;
     lantern.y = h.y;
   }
-  const tx = kid.x < -50 && p.x < 45 ? -50 : p.x - 62;
-  kid.moving = tx - kid.x > 1.5;
-  if (kid.moving) {
-    kid.x += Math.min(tx - kid.x, 82 * dt);
-    kid.t += dt * 0.55;
+  const done = p.x >= EPI_END,
+    gap = p.x - kid.x;
+  // 아이가 서려는 자리: 걸을 때는 몇 걸음 뒤, 한참 기다려 주면 조금 더 가까이, 끝에서는 곁
+  let tx = kid.x < -50 && p.x < 45 ? -50 : p.x - (done ? 26 : kid.idle > 2.5 ? 46 : 74);
+  // 고랑 앞에서 머뭇거린다: 불빛이 건너편 땅에 오르고 잠깐 뒤에 내려선다
+  for (const c of EPI_CREEKS) {
+    const edge = c[0] - 20;
+    if (kid.x <= edge + 0.5 && tx > edge && (kid.wait || 0) < 0.9) {
+      tx = edge;
+      if (p.x > c[1] && kid.x > edge - 1) kid.wait = (kid.wait || 0) + dt;
+    }
   }
-  camX += (clamp(p.x + 7 - VW * 0.42, -180, WORLD_END - VW) - camX) * Math.min(1, dt * 3);
-  if (p.x >= 468 && whiteT >= 1) {
+  if (EPI_CREEKS.some((c) => kid.x + 7 > c[1] && kid.x + 7 < c[1] + 20)) kid.wait = 0; // 다음 고랑에서 다시 머뭇거린다
+  kid.moving = kid.moving ? tx - kid.x > 0.5 : tx - kid.x > (kid.idle > 0 || done ? 2 : 14);
+  if (kid.moving) {
+    // 많이 뒤처지면 종종걸음으로 따라붙는다
+    const v = epiSlope(kid.x + 7) ? 40 : gap > 150 ? 118 : gap > 100 ? 96 : done ? 52 : 82;
+    kid.x = Math.min(tx, kid.x + v * dt);
+    kid.t += dt * 0.0068 * v;
+  }
+  kid.y = epiGround(kid.x + 7);
+  // 끝: 아이가 곁에 와서 서면 잠시 함께 있다가 하얗게 밝아진다
+  if (done && !kid.moving && gap < 32) kid.near = (kid.near || 0) + dt;
+  whiteT = (kid.near || 0) > 2.6 ? Math.min(1, whiteT + dt / 3) : Math.max(0, whiteT - dt / 1.5);
+  // 걸을 때는 앞을, 멈춰 서면 아이와 나를 함께 비춘다
+  const both = done || kid.idle > 0.8,
+    cx = both ? (p.x + Math.max(kid.x, p.x - 300)) / 2 + 7 - VW * 0.5 : p.x + 7 - VW * 0.42;
+  camX += (clamp(cx, -180, WORLD_END - VW) - camX) * Math.min(1, dt * (both ? 0.9 : 1.6));
+  if (whiteT >= 1 && done) {
     state = "end";
     finalEnd = true;
     endCardT = 0;
@@ -2667,7 +2704,7 @@ function drawCh345(lo, hi) {
   }
   if (kid && state !== "end") {
     ctx.save();
-    drawChild(kid.x, 300, 1, kid.t, kid.moving, false, false, kid.moving ? 1 : 0);
+    drawChild(kid.x, kid.y || 300, 1, kid.t, kid.moving, false, false, kid.moving ? 1 : 0);
     ctx.restore();
   }
 }
